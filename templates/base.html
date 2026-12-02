@@ -58,7 +58,7 @@
     "url": "https://nomadcuts.online",
     "telephone": "+50769061127",
     "email": "nomadcutspty@gmail.com",
-    "priceRange": "$12–$24",
+    "priceRange": "$12–$30",
     "currenciesAccepted": "USD",
     "paymentAccepted": "Yappy, efectivo",
     "areaServed": {
@@ -79,13 +79,14 @@
       "@type": "OfferCatalog",
       "name": "Servicios de barbería",
       "itemListElement": [
-        { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Corte" }, "price": "15", "priceCurrency": "USD" },
-        { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Corte fade" }, "price": "18", "priceCurrency": "USD" },
+        { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Corte" }, "price": "20", "priceCurrency": "USD" },
+        { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Corte fade" }, "price": "25", "priceCurrency": "USD" },
         { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Barba" }, "price": "12", "priceCurrency": "USD" },
-        { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Corte y barba" }, "price": "24", "priceCurrency": "USD" }
+        { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Corte y barba" }, "price": "30", "priceCurrency": "USD" }
       ]
     },
-    "image": "https://nomadcuts.online/static/img/hero.jpg"
+    "image": "https://nomadcuts.online/static/img/hero.jpg",
+    "sameAs": ["https://www.instagram.com/nomadcutspty/"]
   }
   </script>
 
@@ -129,7 +130,9 @@
     <div class="nav-links">
       <a href="{{ url_for('inicio') }}">Inicio</a>
       <a href="{{ url_for('servicios') }}">Servicios</a>
-      <a href="{{ url_for('inicio') }}#preguntas">Preguntas</a>
+      <a href="{{ url_for('estilos') }}">Estilos</a>
+      <a href="{{ url_for('historia') }}">Historia</a>
+      <a href="{{ url_for('promociones') }}">Beneficios</a>
       <a href="{{ url_for('agendar') }}" class="nav-cta">Reservar</a>
     </div>
     <button class="nav-toggle" id="nav-toggle" aria-label="Menú">
@@ -143,6 +146,10 @@
     <button class="nav-overlay-close" id="nav-overlay-close" aria-label="Cerrar">×</button>
     <a href="{{ url_for('inicio') }}">Inicio</a>
     <a href="{{ url_for('servicios') }}">Servicios</a>
+    <a href="{{ url_for('estilos') }}">Estilos</a>
+    <a href="{{ url_for('historia') }}">Nuestra historia</a>
+    <a href="{{ url_for('promociones') }}">Beneficios</a>
+    <a href="{{ url_for('inicio') }}#zona">Zona de servicio</a>
     <a href="{{ url_for('inicio') }}#preguntas">Preguntas</a>
     <a href="{{ url_for('agendar') }}" style="color:var(--gold);">Reservar cita</a>
   </div>
@@ -160,11 +167,20 @@
       <div class="footer-links">
         <a href="{{ url_for('inicio') }}">Inicio</a>
         <a href="{{ url_for('servicios') }}">Servicios</a>
+        <a href="{{ url_for('estilos') }}">Estilos de corte</a>
+        <a href="{{ url_for('historia') }}">Nuestra historia</a>
+        <a href="{{ url_for('promociones') }}">Beneficios y cupones</a>
+        <a href="{{ url_for('inicio') }}#zona">Zona de servicio</a>
         <a href="{{ url_for('agendar') }}">Agendar cita</a>
       </div>
       <div class="footer-contact">
         <p>¿Dudas o consultas?</p>
         <a href="mailto:nomadcutspty@gmail.com">nomadcutspty@gmail.com</a>
+        <a href="https://wa.me/50769061127" target="_blank" rel="noopener" class="footer-social">WhatsApp +507 6906-1127</a>
+        <a href="https://www.instagram.com/nomadcutspty/" target="_blank" rel="noopener" class="footer-social footer-ig">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg>
+          @nomadcutspty
+        </a>
       </div>
     </div>
     <div class="footer-bottom">
@@ -185,6 +201,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
   <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/chatbot.js') }}" defer></script>
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

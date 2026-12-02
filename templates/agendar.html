@@ -47,25 +47,25 @@
             Elige tu servicio
           </label>
           <div class="service-selector">
-            <input type="radio" class="service-option" id="s1" name="servicio" value="Corte — $15" required />
+            <input type="radio" class="service-option" id="s1" name="servicio" value="Corte — $20" required />
             <label for="s1">
               <span class="service-option-name">Corte</span>
-              <span class="service-option-price">$15</span>
+              <span class="service-option-price">$20</span>
             </label>
-            <input type="radio" class="service-option" id="s5" name="servicio" value="Corte fade — $18" />
+            <input type="radio" class="service-option" id="s5" name="servicio" value="Corte fade — $25" />
             <label for="s5">
               <span class="service-option-name">Corte fade</span>
-              <span class="service-option-price">$18</span>
+              <span class="service-option-price">$25</span>
             </label>
             <input type="radio" class="service-option" id="s2" name="servicio" value="Barba — $12" />
             <label for="s2">
               <span class="service-option-name">Barba</span>
               <span class="service-option-price">$12</span>
             </label>
-            <input type="radio" class="service-option" id="s3" name="servicio" value="Corte y barba — $24" />
+            <input type="radio" class="service-option" id="s3" name="servicio" value="Corte y barba — $30" />
             <label for="s3">
               <span class="service-option-name">Corte y barba</span>
-              <span class="service-option-price">$24</span>
+              <span class="service-option-price">$30</span>
             </label>
           </div>
 
@@ -124,6 +124,15 @@
               <span id="gps-label">Usar GPS</span>
             </button>
           </div>
+
+          <div class="form-floating">
+            <input type="text" id="cupon" name="cupon" placeholder=" " maxlength="30"
+                   style="text-transform:uppercase;" />
+            <label for="cupon">Cupón de descuento (opcional) · ej. BIENVENIDO</label>
+          </div>
+          <script>
+            (function(){var c=new URLSearchParams(location.search).get('cupon');if(c)document.getElementById('cupon').value=c.toUpperCase();})();
+          </script>
 
           <div class="form-floating">
             <textarea id="notas" name="notas" placeholder=" " rows="2"></textarea>

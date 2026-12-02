@@ -1,32 +1,82 @@
 {% extends "base.html" %}
-{% block title %}Promociones — NomadCuts{% endblock %}
+{% block title %}Beneficios y cupones — NomadCuts · Barbería a domicilio en Panamá{% endblock %}
+{% block meta_desc %}Cupón de primera cita, tarjeta de fidelidad con tu 6º corte gratis y programa de referidos. Beneficios NomadCuts, barbería a domicilio en Panamá.{% endblock %}
+{% block canonical %}https://nomadcuts.online/promociones{% endblock %}
 
 {% block content %}
 <div class="container">
   <div class="page-header">
-    <span class="tag">Ofertas especiales</span>
-    <h1>Promociones</h1>
-    <p>Descuentos exclusivos para que siempre luzcas impecable.</p>
+    <span class="ed-label">Club Nómada</span>
+    <h1 style="margin:18px 0 16px;">Beneficios</h1>
+    <p>Premiamos a quienes confían en nosotros. Usa tu cupón al reservar o menciónalo por WhatsApp.</p>
   </div>
 
-  <div class="promos-grid" style="margin-bottom:80px;">
-    {% for p in promociones %}
-    <div class="promo-card">
-      <div class="promo-badge">{{ p['descuento'] }}</div>
-      <div class="promo-title">{{ p['titulo'] }}</div>
-      <p class="promo-desc">{{ p['descripcion'] }}</p>
-      <a href="{{ url_for('agendar') }}" class="btn btn-primary" style="margin-top:auto;width:100%;justify-content:center;">
-        Agendar con descuento
-      </a>
-    </div>
-    {% endfor %}
+  <div class="bn-grid">
+    <article class="bn-card" data-reveal>
+      <span class="ed-label">Primera cita</span>
+      <h3>$3 de descuento en tu primer servicio</h3>
+      <p>Para clientes nuevos. Válido en cualquier servicio de la carta.</p>
+      <div class="bn-code"><span>BIENVENIDO</span><button type="button" data-copy="BIENVENIDO">Copiar</button></div>
+    </article>
+
+    <article class="bn-card" data-reveal style="--d:.05s">
+      <span class="ed-label">Tarjeta Nómada</span>
+      <h3>Tu 6º corte es gratis</h3>
+      <p>Cada servicio suma un sello. Al completar 5, el siguiente corte va por nuestra cuenta.</p>
+      <div class="bn-stamps" aria-label="5 sellos y el sexto gratis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>GRATIS</span></div>
+    </article>
+
+    <article class="bn-card" data-reveal style="--d:.1s">
+      <span class="ed-label">Refiere a un amigo</span>
+      <h3>$3 para ti, $3 para tu amigo</h3>
+      <p>Comparte tu nombre como código. Cuando tu amigo reserve su primera cita, los dos reciben $3 de descuento.</p>
+      <div class="bn-code"><span>AMIGO + TU NOMBRE</span><button type="button" data-copy="AMIGO">Copiar</button></div>
+    </article>
+
+    <article class="bn-card" data-reveal>
+      <span class="ed-label">Corporativo</span>
+      <h3>Día de barbería en tu oficina</h3>
+      <p>Desde 4 personas en la misma oficina, 10% de descuento para todo el equipo.</p>
+      <div class="bn-code"><span>OFICINA10</span><button type="button" data-copy="OFICINA10">Copiar</button></div>
+    </article>
+
+    <article class="bn-card" data-reveal style="--d:.05s">
+      <span class="ed-label">Comunidad</span>
+      <h3>Síguenos y gana</h3>
+      <p>Comparte tu corte en Instagram etiquetando a <a href="https://www.instagram.com/nomadcutspty/" target="_blank" rel="noopener" style="color:var(--gold);">@nomadcutspty</a>. Cada mes sorteamos un corte y barba gratis entre quienes nos etiquetan.</p>
+      <div class="bn-code"><span>#NOMADCUTSPTY</span><button type="button" data-copy="#nomadcutspty">Copiar</button></div>
+    </article>
+
+    <article class="bn-card" data-reveal style="--d:.1s">
+      <span class="ed-label">Cumpleaños</span>
+      <h3>Tu mes, tu corte</h3>
+      <p>En el mes de tu cumpleaños, el arreglo de barba va incluido con cualquier corte.</p>
+      <div class="bn-code"><span>CUMPLE</span><button type="button" data-copy="CUMPLE">Copiar</button></div>
+    </article>
   </div>
 
-  <div style="background:var(--bg-2);border:1px solid var(--border);border-radius:var(--radius);padding:40px;text-align:center;margin-bottom:80px;">
-    <span class="tag">¿No encontraste lo que buscas?</span>
-    <h3 style="font-family:var(--font-d);font-size:24px;margin:12px 0 8px;">Escríbenos directamente</h3>
-    <p style="color:var(--muted);margin-bottom:24px;">Podemos hacer un arreglo especial para grupos, eventos o visitas frecuentes.</p>
-    <a href="https://wa.me/50769061127" target="_blank" rel="noopener" class="btn btn-outline">Contactar</a>
-  </div>
+  <p class="bn-terms">Un cupón por cita, no acumulable con otras promociones. Descuentos aplicados sobre el saldo que se paga el día del servicio (el depósito de $5 por Yappy se mantiene).</p>
 </div>
+
+<section class="ed-cta">
+  <img src="{{ url_for('static', filename='img/rasurado2.jpg') }}" alt="" loading="lazy" />
+  <div class="container" data-reveal>
+    <span class="ed-label">Reserva</span>
+    <h2>Usa tu cupón <em>hoy</em>.</h2>
+    <a href="{{ url_for('agendar') }}" class="btn btn-primary">Reservar cita</a>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var t = b.getAttribute('data-copy');
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () {
+      b.textContent = 'Copiado'; setTimeout(function () { b.textContent = 'Copiar'; }, 1600);
+    }).catch(function () {});
+  });
+});
+</script>
 {% endblock %}

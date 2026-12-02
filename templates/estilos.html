@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Estilos de corte — NomadCuts · Barbería a domicilio en Panamá{% endblock %}
+{% block meta_desc %}Elige tu estilo: crop con flequillo, French crop, crop rizado, afro con taper, slick back y corte con barba. Reserva tu corte a domicilio en Panamá.{% endblock %}
+{% block canonical %}https://nomadcuts.online/estilos{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-bottom:120px;">
+  <div class="page-header">
+    <span class="ed-label">Estilos</span>
+    <h1 style="margin:18px 0 16px;">Elige tu <em style="color:var(--gold);">estilo</em></h1>
+    <p>Referencias de los cortes más pedidos, vistos desde todos los ángulos. Toca uno para reservarlo o muéstralo a tu barbero al llegar.</p>
+  </div>
+    <div class="est-grid">
+      <a class="est-card" href="{{ url_for('agendar') }}?s=s3" data-reveal style="--d:0.00s">
+        <img src="{{ url_for('static', filename='img/estilos/corte-barba.webp') }}" alt="Corte y barba: vista de frente, perfil y nuca" loading="lazy" />
+        <div class="est-info"><h3>Corte y barba</h3><p>Textura arriba, taper bajo y barba perfilada</p></div>
+      </a>
+      <a class="est-card" href="{{ url_for('agendar') }}?s=s5" data-reveal style="--d:0.05s">
+        <img src="{{ url_for('static', filename='img/estilos/crop-flequillo.webp') }}" alt="Crop con flequillo: vista de frente, perfil y nuca" loading="lazy" />
+        <div class="est-info"><h3>Crop con flequillo</h3><p>Flequillo recto con low taper</p></div>
+      </a>
+      <a class="est-card" href="{{ url_for('agendar') }}?s=s5" data-reveal style="--d:0.10s">
+        <img src="{{ url_for('static', filename='img/estilos/french-crop.webp') }}" alt="French crop: vista de frente, perfil y nuca" loading="lazy" />
+        <div class="est-info"><h3>French crop</h3><p>Flequillo texturizado con mid fade</p></div>
+      </a>
+      <a class="est-card" href="{{ url_for('agendar') }}?s=s5" data-reveal style="--d:0.15s">
+        <img src="{{ url_for('static', filename='img/estilos/crop-rizado.webp') }}" alt="Crop rizado: vista de frente, perfil y nuca" loading="lazy" />
+        <div class="est-info"><h3>Crop rizado</h3><p>Rizos arriba con mid fade</p></div>
+      </a>
+      <a class="est-card" href="{{ url_for('agendar') }}?s=s5" data-reveal style="--d:0.00s">
+        <img src="{{ url_for('static', filename='img/estilos/afro-taper.webp') }}" alt="Afro con taper: vista de frente, perfil y nuca" loading="lazy" />
+        <div class="est-info"><h3>Afro con taper</h3><p>Volumen arriba, taper limpio en sienes y nuca</p></div>
+      </a>
+      <a class="est-card" href="{{ url_for('agendar') }}?s=s3" data-reveal style="--d:0.05s">
+        <img src="{{ url_for('static', filename='img/estilos/afro-barba.webp') }}" alt="Afro con barba: vista de frente, perfil y nuca" loading="lazy" />
+        <div class="est-info"><h3>Afro con barba</h3><p>Taper bajo con barba completa</p></div>
+      </a>
+      <a class="est-card" href="{{ url_for('agendar') }}?s=s5" data-reveal style="--d:0.10s">
+        <img src="{{ url_for('static', filename='img/estilos/slick-back.webp') }}" alt="Slick back: vista de frente, perfil y nuca" loading="lazy" />
+        <div class="est-info"><h3>Slick back</h3><p>Peinado hacia atrás con mid fade</p></div>
+      </a>
+      <a class="est-card est-card--cta" href="https://wa.me/50769061127?text=Hola%20NomadCuts%2C%20quiero%20este%20estilo%3A" target="_blank" rel="noopener" data-reveal style="--d:.15s">
+        <div class="est-info"><span class="ed-label">Otro estilo</span><h3>¿Tienes una foto de referencia?</h3><p>Envíala por WhatsApp y te decimos qué servicio reservar.</p></div>
+      </a>
+    </div>
+</div>
+
+<section class="ed-cta">
+  <img src="{{ url_for('static', filename='img/rasurado2.jpg') }}" alt="" loading="lazy" />
+  <div class="container" data-reveal>
+    <span class="ed-label">Reserva</span>
+    <h2>¿Ya elegiste? <em>Te lo hacemos</em> en casa.</h2>
+    <a href="{{ url_for('agendar') }}" class="btn btn-primary">Reservar cita</a>
+  </div>
+</section>
+{% endblock %}

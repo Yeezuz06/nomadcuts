@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}NomadCuts — Barbería a Domicilio en Panamá | Corte, Fade y Barba{% endblock %}
-{% block meta_desc %}NomadCuts: barbería profesional a domicilio en Panamá. Corte $15, corte fade $18, barba $12 y corte con barba $24. Llegamos a tu casa u oficina. Agenda en línea, sin filas.{% endblock %}
+{% block meta_desc %}NomadCuts: barbería profesional a domicilio en Panamá. Corte $20, corte fade $25, barba $12 y corte con barba $30. Llegamos a tu casa u oficina. Agenda en línea, sin filas.{% endblock %}
 {% block canonical %}https://nomadcuts.online{% endblock %}
 
 {% set SERVICIOS = [
-  ('s1', 'Corte', 'Corte a máquina y tijera, a tu estilo.', '$15'),
-  ('s5', 'Corte fade', 'Degradado limpio y parejo: low, mid o high fade.', '$18'),
+  ('s1', 'Corte', 'Corte a máquina y tijera, a tu estilo.', '$20'),
+  ('s5', 'Corte fade', 'Degradado limpio y parejo: low, mid o high fade.', '$25'),
   ('s2', 'Barba', 'Perfilado y arreglo de barba.', '$12'),
-  ('s3', 'Corte y barba', 'Corte completo más arreglo de barba.', '$24'),
+  ('s3', 'Corte y barba', 'Corte completo más arreglo de barba.', '$30'),
 ] %}
 
 {% block content %}
@@ -110,15 +110,16 @@
     </div>
     <div class="ed-gallery">
       <figure>
-        <img src="{{ url_for('static', filename='img/hero.jpg') }}" alt="Barbero de NomadCuts trabajando a domicilio en Panamá" loading="lazy" />
+        <img src="{{ url_for('static', filename='img/barbero-tijera.webp') }}" alt="Barbero de NomadCuts cortando con tijera en un apartamento de Ciudad de Panamá" loading="lazy" />
+        <figcaption>En tu sala</figcaption>
+      </figure>
+      <figure>
+        <img src="{{ url_for('static', filename='img/barbero-maquina.webp') }}" alt="Barbero de NomadCuts haciendo un fade a domicilio" loading="lazy" style="object-position:center 30%;" />
+        <figcaption>Fade a domicilio</figcaption>
       </figure>
       <figure>
         <img src="{{ url_for('static', filename='img/corte.jpg') }}" alt="Corte de cabello a domicilio en Panamá" loading="lazy" />
         <figcaption>Corte</figcaption>
-      </figure>
-      <figure>
-        <img src="{{ url_for('static', filename='img/navaja.jpg') }}" alt="Detalle de barba a domicilio" loading="lazy" />
-        <figcaption>Detalle</figcaption>
       </figure>
       <figure>
         <img src="{{ url_for('static', filename='img/rasurado.jpg') }}" alt="Arreglo de barba a domicilio" loading="lazy" />
@@ -139,17 +140,17 @@
     </div>
     <div class="ed-steps">
       <div class="ed-step">
-        <div class="ed-step-num">i.</div>
+        <div class="ed-step-num">1</div>
         <h3>Elige tu servicio</h3>
         <p>Corte, corte fade, barba o corte con barba. Todo con precio fijo.</p>
       </div>
       <div class="ed-step">
-        <div class="ed-step-num">ii.</div>
+        <div class="ed-step-num">2</div>
         <h3>Reserva en línea</h3>
         <p>Escoge fecha y hora, deja tu dirección y confirma con un depósito de $5 por Yappy.</p>
       </div>
       <div class="ed-step">
-        <div class="ed-step-num">iii.</div>
+        <div class="ed-step-num">3</div>
         <h3>Llegamos a ti</h3>
         <p>Tu barbero llega a la hora acordada con todo lo necesario. Tú solo te sientas.</p>
       </div>
@@ -209,6 +210,44 @@
           </div>
           <button type="submit" class="btn btn-primary">Publicar opinión</button>
         </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Zona de servicio (mapa) ───────────────────────────────── -->
+<section class="ed-section" id="zona">
+  <div class="container">
+    <div class="ed-head">
+      <div>
+        <span class="ed-label" data-reveal>Dónde estamos</span>
+        <h2 class="ed-title js-split" style="margin-top:16px;">Llegamos a <em>tu zona</em></h2>
+      </div>
+      <p class="ed-intro" data-reveal style="--d:.1s">
+        No tenemos local: la barbería se mueve contigo. Nuestra base de operación es la
+        Ciudad de Panamá y desde ahí llegamos a tu casa, oficina o hotel.
+      </p>
+    </div>
+    <div class="zona-grid">
+      <div class="zona-map" data-reveal>
+        <iframe title="Mapa de la zona de servicio de NomadCuts en Ciudad de Panamá"
+                src="https://maps.google.com/maps?q=Ciudad%20de%20Panam%C3%A1&z=12&output=embed"
+                loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+      </div>
+      <div class="zona-info" data-reveal style="--d:.1s">
+        <h3>Zonas que cubrimos</h3>
+        <ul class="zona-list">
+          <li>San Francisco</li><li>Costa del Este</li><li>Punta Pacífica</li>
+          <li>Paitilla</li><li>Bella Vista</li><li>El Cangrejo</li>
+          <li>Obarrio</li><li>Albrook</li><li>Clayton</li>
+        </ul>
+        <p class="zona-note">¿Tu zona no aparece? Escríbenos y te confirmamos.</p>
+        <div class="zona-contact">
+          <a href="https://wa.me/50769061127" target="_blank" rel="noopener">WhatsApp · +507 6906-1127</a>
+          <a href="mailto:nomadcutspty@gmail.com">nomadcutspty@gmail.com</a>
+          <a href="https://www.instagram.com/nomadcutspty/" target="_blank" rel="noopener">Instagram · @nomadcutspty</a>
+        </div>
+        <p class="zona-hours">Lun–Vie 8:00–18:00 · Sáb 9:00–16:00</p>
       </div>
     </div>
   </div>

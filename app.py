@@ -369,6 +369,9 @@ def sitemap():
         ('https://nomadcuts.online/',          '1.0',  'weekly'),
         ('https://nomadcuts.online/servicios', '0.9',  'monthly'),
         ('https://nomadcuts.online/agendar',   '0.9',  'weekly'),
+        ('https://nomadcuts.online/promociones', '0.7', 'monthly'),
+        ('https://nomadcuts.online/estilos',   '0.8',  'monthly'),
+        ('https://nomadcuts.online/historia',  '0.6',  'monthly'),
     ]
     xml = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
@@ -392,8 +395,17 @@ def servicios():
 
 @app.route('/promociones')
 def promociones():
-    # Promociones desactivadas: cualquier link viejo lleva a la carta de servicios
-    return redirect(url_for('servicios'), code=301)
+    return render_template('promociones.html')
+
+
+@app.route('/estilos')
+def estilos():
+    return render_template('estilos.html')
+
+
+@app.route('/historia')
+def historia():
+    return render_template('historia.html')
 
 
 # ── Agendamiento ──────────────────────────────────────────────
@@ -430,6 +442,9 @@ def agendar():
         fecha     = request.form['fecha']
         hora      = request.form['hora']
         notas     = request.form.get('notas', '')
+        cupon     = request.form.get('cupon', '').strip().upper()[:30]
+        if cupon:
+            notas = f'[Cupón: {cupon}] ' + notas
         direccion = request.form.get('direccion', '').strip()
 
         db = get_db()

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Nuestra historia — NomadCuts · Barbería a domicilio en Panamá{% endblock %}
+{% block meta_desc %}Por qué nació NomadCuts: una barbería sin local que lleva el oficio del barbero a tu casa u oficina en Ciudad de Panamá.{% endblock %}
+{% block canonical %}https://nomadcuts.online/historia{% endblock %}
+
+{% block content %}
+<div class="container">
+  <div class="page-header">
+    <span class="ed-label">Nuestra historia</span>
+    <h1 style="margin:18px 0 16px;">La barbería que <em style="color:var(--gold);">se mueve</em>.</h1>
+    <p>NomadCuts nació de una idea simple: el tiempo es lo más valioso que tienes, y no deberías perderlo en una fila.</p>
+  </div>
+
+  <section class="hs-chapter" data-reveal>
+    <div><div class="ed-step-num">1</div><span class="ed-label">Por qué “nómada”</span></div>
+    <div>
+      <h2>Una barbería <em>sin dirección fija</em>.</h2>
+      <p>En Ciudad de Panamá, cortarse el pelo suele costar más que $20. Cuesta el tráfico, el parqueo, la espera y una tarde entera de sábado.</p>
+      <p>Por eso decidimos que la barbería no tenía que quedarse en un local. <strong>Nómada</strong> porque vamos a donde estás: tu casa, tu oficina o tu hotel. Llevamos la silla, las máquinas, las tijeras y el oficio.</p>
+    </div>
+  </section>
+
+  <section class="hs-chapter" data-reveal>
+    <div><div class="ed-step-num">2</div><span class="ed-label">Lo que somos</span></div>
+    <div>
+      <h2>Real, <em>sin adornos</em>.</h2>
+      <p>No somos un spa de lujo ni prometemos milagros. Somos barberos que hacen un buen corte, llegan a la hora y dejan el espacio limpio.</p>
+      <p>Cobramos precios fijos y publicados: corte $20, fade $25, barba $12 y corte con barba $30. Confirmas con $5 por Yappy y pagas el resto al terminar. Así de claro.</p>
+    </div>
+  </section>
+
+  <section class="hs-chapter" data-reveal>
+    <div><div class="ed-step-num">3</div><span class="ed-label">Para quién</span></div>
+    <div>
+      <h2>Para el que <em>no tiene tiempo</em> que perder.</h2>
+      <p>El profesional que va de reunión en reunión. El papá que no puede dejar a los niños solos. El que trabaja desde casa y quiere verse bien en la próxima videollamada. Si tu tiempo vale, NomadCuts es para ti.</p>
+    </div>
+  </section>
+
+  <p class="hs-quote" data-reveal>“Un buen corte no es vanidad. Es <em>cómo te presentas</em> al mundo, y debería ser fácil.”</p>
+
+  <section class="hs-chapter" data-reveal>
+    <div><div class="ed-step-num">4</div><span class="ed-label">Lo que nos mueve</span></div>
+    <div>
+      <h2>Devolverte <em>tu tiempo</em>.</h2>
+      <p>Cada cita que hacemos le devuelve a alguien una o dos horas de su día. Horas que puede pasar con su familia, trabajando en lo suyo o simplemente descansando.</p>
+      <p>También creemos en el oficio. El barbero de barrio siempre fue más que un corte: es conversación, confianza y un momento para uno mismo. Ese ritual lo llevamos a tu puerta.</p>
+    </div>
+  </section>
+
+  <section class="hs-chapter" data-reveal>
+    <div><div class="ed-step-num">5</div><span class="ed-label">Comunidad</span></div>
+    <div>
+      <h2>Bienvenido al <em>Club Nómada</em>.</h2>
+      <p>Quien se corta con nosotros entra al Club Nómada: tarjeta de sellos con el 6º corte gratis, beneficios por referir amigos y sorteos mensuales entre quienes comparten su corte con <strong>#nomadcutspty</strong>.</p>
+      <p>Síguenos en <a href="https://www.instagram.com/nomadcutspty/" target="_blank" rel="noopener" style="color:var(--gold);">Instagram @nomadcutspty</a> y conoce los <a href="{{ url_for('promociones') }}" style="color:var(--gold);">beneficios del club</a>.</p>
+    </div>
+  </section>
+</div>
+
+<section class="ed-cta">
+  <img src="{{ url_for('static', filename='img/rasurado2.jpg') }}" alt="" loading="lazy" />
+  <div class="container" data-reveal>
+    <span class="ed-label">Únete</span>
+    <h2>Tu próximo corte, <em>donde estés</em>.</h2>
+    <a href="{{ url_for('agendar') }}?cupon=BIENVENIDO" class="btn btn-primary">Reservar con BIENVENIDO</a>
+  </div>
+</section>
+{% endblock %}
