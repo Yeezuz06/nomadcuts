@@ -12,61 +12,38 @@
 
 {% block content %}
 
-<!-- ── Hero inmersivo: el video avanza con el scroll ───────────── -->
-<section class="ed-hero ed-hero--story" id="hero" aria-labelledby="hero-title">
-  <div class="ed-hero-media" aria-hidden="true">
-    <video class="hero-video"
-           src="{{ url_for('static', filename='img/hero.mp4') }}"
-           poster="{{ url_for('static', filename='img/hero/d/f001.webp') }}"
-           autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
-    <canvas class="hero-canvas"></canvas>
+<!-- ── Hero: zoom a través de NOMAD + transiciones líquidas (WebGL) ── -->
+<section class="nx-hero" id="hero" aria-labelledby="hero-title">
+  <h1 id="hero-title" class="sr-only">NomadCuts — barbería a domicilio en Panamá</h1>
+
+  <div class="nx-stage" aria-hidden="true">
+    <img class="nx-fallback" src="{{ url_for('static', filename='img/corte.jpg') }}" alt="">
+    <canvas class="nx-gl"></canvas>
+    <video class="nx-video" src="{{ url_for('static', filename='img/hero.mp4') }}"
+           autoplay muted loop playsinline webkit-playsinline preload="auto"></video>
   </div>
 
-  <div class="hero-chapters">
-    <div class="hero-ch hero-ch--intro" data-ch="0">
-      <span class="ed-label">Barbería a domicilio · Panamá</span>
-      <h1 id="hero-title">El corte que <em>mereces</em>, donde estés.</h1>
-      <p class="ed-hero-sub">
-        Una barbería de primer nivel que llega a tu casa u oficina,
-        con todo el equipo y el cuidado de un salón.
-      </p>
-      <div class="ed-hero-actions">
-        <a href="{{ url_for('agendar') }}" class="btn btn-primary">Reservar cita</a>
-        <a href="#servicios" class="ed-link">Ver la carta</a>
-      </div>
-    </div>
+  <svg class="nx-mask" aria-hidden="true" preserveAspectRatio="none">
+    <defs>
+      <mask id="nx-mask-cut" maskUnits="userSpaceOnUse">
+        <rect class="nx-mask-bg" x="0" y="0" width="100%" height="100%" fill="#fff"/>
+        <text class="nx-word-svg" x="50%" y="50%" text-anchor="middle" dominant-baseline="central" fill="#000">NOMAD</text>
+      </mask>
+    </defs>
+    <rect x="0" y="0" width="100%" height="100%" fill="#0C0B0A" mask="url(#nx-mask-cut)"/>
+  </svg>
 
-    <div class="hero-ch" data-ch="1" aria-hidden="true">
-      <span class="ed-label">El equipo</span>
-      <p class="hero-ch-title">Máquinas, tijeras y <em>navaja</em>.</p>
-      <p class="ed-hero-sub">Todo lo de un salón profesional, en un solo maletín.</p>
-    </div>
+  <p class="nx-kicker">Barbería a domicilio <span>·</span> Panamá</p>
+  <div class="nx-cue" aria-hidden="true"><i></i></div>
 
-    <div class="hero-ch" data-ch="2" aria-hidden="true">
-      <span class="ed-label">A domicilio</span>
-      <p class="hero-ch-title">Viaja <em>hasta ti</em>.</p>
-      <p class="ed-hero-sub">Tu casa, tu oficina o tu hotel en Ciudad de Panamá. Sin filas ni tráfico.</p>
-    </div>
-
-    <div class="hero-ch hero-ch--final" data-ch="3" aria-hidden="true">
-      <span class="ed-label">Tu momento</span>
-      <p class="hero-ch-title">Tú solo <em>te sientas</em>.</p>
-      <div class="ed-hero-actions">
-        <a href="{{ url_for('agendar') }}" class="btn btn-primary" tabindex="-1">Reservar cita</a>
-        <a href="{{ url_for('estilos') }}" class="ed-link" tabindex="-1">Elegir estilo</a>
-      </div>
-      <div class="ed-hero-meta">
-        <span>Desde <strong>$12</strong></span>
-        <span>Depósito <strong>$5</strong> por Yappy</span>
-        <span>Llevamos <strong>todo el equipo</strong></span>
-      </div>
+  <div class="nx-words">
+    <p class="nx-w" data-w="1" aria-hidden="true">Tu casa</p>
+    <p class="nx-w" data-w="2" aria-hidden="true">Tu hora</p>
+    <div class="nx-w nx-w--final" data-w="3">
+      <p>Tu corte</p>
+      <a href="{{ url_for('agendar') }}" class="nx-cta">Reservar <span aria-hidden="true">→</span></a>
     </div>
   </div>
-
-  <div class="hero-rail" aria-hidden="true">
-    <span class="hero-rail-bar"><i></i></span>
-  </div>
-  <div class="hero-cue" aria-hidden="true"><span>Desliza</span><i></i></div>
 </section>
 
 <!-- ── Manifiesto + tijeras 3D ──────────────────────────────── -->
@@ -353,4 +330,5 @@
 }
 </script>
 <script type="module" src="{{ url_for('static', filename='js/scene3d.js') }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/hero-nomad.js') }}"></script>
 {% endblock %}

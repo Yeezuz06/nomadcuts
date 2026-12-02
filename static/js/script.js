@@ -44,8 +44,8 @@ function mostrarToast(msg) {
   if (!nav) return;
 
   // Transparente solo sobre el hero de inicio
-  if (document.querySelector('.ed-hero')) {
-    var heroEl = document.querySelector('.ed-hero');
+  if (document.querySelector('.ed-hero, .nx-hero')) {
+    var heroEl = document.querySelector('.ed-hero, .nx-hero');
     var update = function() {
       var box = (heroEl.parentElement && heroEl.parentElement.classList.contains('pin-spacer')) ? heroEl.parentElement : heroEl;
       nav.classList.toggle('transparent', box.getBoundingClientRect().bottom > nav.offsetHeight + 40);
@@ -155,108 +155,12 @@ function splitWords(el) {
   return el.querySelectorAll('.sw-i');
 }
 
-// ── Hero inmersivo (mismo patrón que el storytelling de Nasira) ──
-function initStoryHero(hero) {
-  var canvas = hero.querySelector('.hero-canvas');
-  var video  = hero.querySelector('.hero-video');
-  var chapters = gsap.utils.toArray(hero.querySelectorAll('.hero-ch'));
-  var railNum = hero.querySelector('.hero-rail-num');
-  var railBar = hero.querySelector('.hero-rail-bar i');
-  var cue = hero.querySelector('.hero-cue');
-  if (!canvas || !chapters.length) return;
-
-  var mobile = window.matchMedia('(max-width: 767px)').matches;
-  var set = mobile ? { dir: '/static/img/hero/m/', count: 48 } : { dir: '/static/img/hero/d/', count: 72 };
-  var ctx = canvas.getContext('2d');
-  var images = [], loaded = [];
-  var state = { frame: 0 };
-
-  function src(i) { return set.dir + 'f' + String(i + 1).padStart(3, '0') + '.webp'; }
-  function draw(img) {
-    var cw = canvas.width, ch = canvas.height;
-    var sc = Math.max(cw / img.naturalWidth, ch / img.naturalHeight);
-    var w = img.naturalWidth * sc, h = img.naturalHeight * sc;
-    ctx.drawImage(img, (cw - w) / 2, (ch - h) / 2, w, h);
-  }
-  function render() {
-    var t = Math.round(state.frame);
-    for (var d = 0; d < set.count; d++) {
-      var a = t - d, b = t + d;
-      if (a >= 0 && loaded[a]) return draw(images[a]);
-      if (b < set.count && loaded[b]) return draw(images[b]);
-    }
-  }
-  function resize() {
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(canvas.clientWidth * dpr);
-    canvas.height = Math.round(canvas.clientHeight * dpr);
-    render();
-  }
-
-  // Carga escalonada: primero, último, luego 1 de cada 8, 4, 2 y el resto
-  var order = [0, set.count - 1];
-  [8, 4, 2, 1].forEach(function(step) {
-    for (var i = 0; i < set.count; i += step) if (order.indexOf(i) < 0) order.push(i);
-  });
-  var next = 0;
-  function loadNext() {
-    if (next >= order.length) return;
-    var i = order[next++];
-    var img = images[i] = new Image();
-    img.decoding = 'async';
-    img.onload = function() {
-      loaded[i] = true;
-      if (i === 0) { hero.classList.add('hero-story-on'); if (video) video.pause(); resize(); }
-      else if (Math.abs(i - state.frame) < 6) render();
-      loadNext();
-    };
-    img.onerror = loadNext;
-    img.src = src(i);
-  }
-  loadNext();
-  function startRest() { for (var k = 0; k < 4; k++) loadNext(); }
-  if (document.readyState === 'complete') startRest(); else window.addEventListener('load', startRest, { once: true });
-  if (window.ResizeObserver) new ResizeObserver(resize).observe(canvas); else window.addEventListener('resize', resize);
-
-  // Capítulos: [aparece, desaparece] dentro del recorrido (0–1)
-  var spans = [[0, 0.2], [0.27, 0.48], [0.55, 0.74], [0.81, 1]];
-  gsap.set(chapters.slice(1), { autoAlpha: 0, y: 40 });
-
-  var tl = gsap.timeline({
-    defaults: { ease: 'none' },
-    scrollTrigger: {
-      trigger: hero, start: 'top top', end: mobile ? '+=260%' : '+=340%',
-      pin: true, scrub: 0.6, anticipatePin: 1, invalidateOnRefresh: true,
-      onUpdate: function(self) {
-        var p = self.progress, idx = 0;
-        spans.forEach(function(s, i) { if (p >= s[0] - 0.03) idx = i; });
-        if (railNum) railNum.textContent = '0' + idx;
-        if (railBar) railBar.style.transform = 'scaleY(' + p.toFixed(3) + ')';
-        if (cue) cue.style.opacity = p > 0.04 ? 0 : 1;
-        chapters.forEach(function(c, i) {
-          c.setAttribute('aria-hidden', i === idx ? 'false' : 'true');
-          c.querySelectorAll('a').forEach(function(a) { a.tabIndex = i === idx ? 0 : -1; });
-        });
-      }
-    }
-  });
-  tl.to(state, { frame: set.count - 1, duration: 1, onUpdate: render }, 0);
-  tl.fromTo(canvas, { scale: 1.02 }, { scale: 1.14, duration: 1 }, 0);
-  chapters.forEach(function(el, i) {
-    var s = spans[i]; if (!s) return;
-    if (i > 0) tl.to(el, { autoAlpha: 1, y: 0, duration: 0.06, ease: 'power2.out' }, s[0]);
-    if (i < chapters.length - 1) tl.to(el, { autoAlpha: 0, y: -40, duration: 0.06, ease: 'power2.in' }, s[1]);
-  });
-}
-
 // ── Efectos de scroll con GSAP (de arriba hacia abajo en la página) ──
 (function initScrollFX() {
   if (REDUCED_MOTION || typeof gsap === 'undefined' || typeof ScrollTrigger === 'undefined') return;
   var NC3D = (window.NC3D = window.NC3D || {});
 
-  // 1. Hero inmersivo: el video avanza fotograma a fotograma con el scroll
-  var hero = document.querySelector('.ed-hero--story');
-  if (hero) initStoryHero(hero);
+  // 1. El hero vive en hero-nomad.js (WebGL)
 
   // 2. Títulos palabra por palabra
   gsap.utils.toArray('.js-split').forEach(function(el) {
