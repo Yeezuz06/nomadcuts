@@ -12,26 +12,14 @@
 
 {% block content %}
 
-<!-- ── Hero: zoom a través de NOMAD + transiciones líquidas (WebGL) ── -->
+<!-- ── Hero: NOMADCUTS hecho de partículas + transiciones líquidas (WebGL) ── -->
 <section class="nx-hero" id="hero" aria-labelledby="hero-title">
   <h1 id="hero-title" class="sr-only">NomadCuts — barbería a domicilio en Panamá</h1>
 
   <div class="nx-stage" aria-hidden="true">
-    <img class="nx-fallback" src="{{ url_for('static', filename='img/corte.jpg') }}" alt="">
     <canvas class="nx-gl"></canvas>
-    <video class="nx-video" src="{{ url_for('static', filename='img/hero.mp4') }}"
-           autoplay muted loop playsinline webkit-playsinline preload="auto"></video>
   </div>
-
-  <svg class="nx-mask" aria-hidden="true" preserveAspectRatio="none">
-    <defs>
-      <mask id="nx-mask-cut" maskUnits="userSpaceOnUse">
-        <rect class="nx-mask-bg" x="0" y="0" width="100%" height="100%" fill="#fff"/>
-        <text class="nx-word-svg" x="50%" y="50%" text-anchor="middle" dominant-baseline="central" fill="#000">NOMAD</text>
-      </mask>
-    </defs>
-    <rect x="0" y="0" width="100%" height="100%" fill="#0C0B0A" mask="url(#nx-mask-cut)"/>
-  </svg>
+  <p class="nx-wordmark" aria-hidden="true">NOMADCUTS</p>
 
   <p class="nx-kicker">Barbería a domicilio <span>·</span> Panamá</p>
   <div class="nx-cue" aria-hidden="true"><i></i></div>
