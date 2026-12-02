@@ -2244,3 +2244,34 @@ a.adm-kpi:hover { background: var(--bg-3); }
   .nx-w { bottom: max(14vh, 104px); font-size: clamp(64px, 22vw, 140px); }
   .nx-cta { font-size: 14px; padding: 15px 22px; }
 }
+
+/* ── Menú móvil: las opciones aparecen al abrir (antes quedaban invisibles) ── */
+.nav-overlay { z-index: 400; }
+.nav-overlay.open a { animation: navIn .5s var(--ease) both; }
+.nav-overlay.open a:nth-of-type(1) { animation-delay: .04s; }
+.nav-overlay.open a:nth-of-type(2) { animation-delay: .08s; }
+.nav-overlay.open a:nth-of-type(3) { animation-delay: .12s; }
+.nav-overlay.open a:nth-of-type(4) { animation-delay: .16s; }
+.nav-overlay.open a:nth-of-type(5) { animation-delay: .20s; }
+.nav-overlay.open a:nth-of-type(6) { animation-delay: .24s; }
+.nav-overlay.open a:nth-of-type(7) { animation-delay: .28s; }
+.nav-overlay.open a:nth-of-type(8) { animation-delay: .32s; }
+.nav-overlay.open a:nth-of-type(9) { animation-delay: .36s; }
+@keyframes navIn { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nav-overlay.open a { animation: none; opacity: 1; transform: none; } }
+.nav-overlay-close { top: 14px; right: 14px; width: 48px; height: 48px; font-size: 36px; }
+body.menu-open .whatsapp-fab, body.menu-open .ncb-fab, body.menu-open .ncb-panel { display: none !important; }
+
+/* ── Asistente en celular: ventana compacta tipo hoja inferior ── */
+@media (max-width: 680px) {
+  .ncb-panel { left: 12px; right: 12px; width: auto; bottom: calc(max(20px, env(safe-area-inset-bottom)) + 66px);
+    height: min(430px, 58vh); height: min(430px, 58svh); border-radius: 14px; overflow: hidden; }
+  .ncb-head { padding: 12px 14px; }
+  .ncb-msg { font-size: 13.5px; }
+}
+.ncb-tease { position: fixed; z-index: 209; left: calc(max(20px, env(safe-area-inset-left)) + 62px);
+  bottom: calc(max(20px, env(safe-area-inset-bottom)) + 8px); max-width: 210px;
+  background: var(--bg-3); border: 1px solid var(--gold-dim); color: var(--text); font-size: 13px; line-height: 1.4;
+  padding: 10px 14px; border-radius: 14px 14px 14px 4px; box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  opacity: 0; transform: translateY(8px); transition: opacity .35s var(--ease), transform .35s var(--ease); pointer-events: none; }
+.ncb-tease.show { opacity: 1; transform: none; pointer-events: auto; cursor: pointer; }

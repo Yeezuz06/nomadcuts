@@ -85,7 +85,7 @@
     function open() {
       panel.classList.add('open');
       if (!started) { started = true; bot('saludo'); }
-      setTimeout(function () { input.focus(); }, 50);
+      if (!window.matchMedia('(max-width: 680px)').matches) setTimeout(function () { input.focus(); }, 50);
     }
     function close() { panel.classList.remove('open'); }
 
@@ -99,11 +99,20 @@
       setTimeout(function () { bot(responder(t)); }, 400);
     };
 
-    // Mensaje de bienvenida automático (una vez por sesión)
+    // Mensaje de bienvenida automático (una vez por sesión).
+    // En celular no abre la ventana encima del contenido: muestra una burbuja pequeña.
+    var small = window.matchMedia('(max-width: 680px)').matches;
     try {
       if (!sessionStorage.getItem('ncb_saludo')) {
         setTimeout(function () {
-          if (!panel.classList.contains('open')) { open(); sessionStorage.setItem('ncb_saludo', '1'); }
+          if (panel.classList.contains('open') || document.body.classList.contains('menu-open')) return;
+          sessionStorage.setItem('ncb_saludo', '1');
+          if (!small) { open(); return; }
+          var tease = el('div', 'ncb-tease', '¡Hola! 👋 ¿Te ayudo con precios o a reservar?');
+          document.body.appendChild(tease);
+          requestAnimationFrame(function () { tease.classList.add('show'); });
+          tease.onclick = function () { tease.remove(); open(); };
+          setTimeout(function () { tease.classList.remove('show'); setTimeout(function () { tease.remove(); }, 400); }, 7000);
         }, 9000);
       }
     } catch (e) {}

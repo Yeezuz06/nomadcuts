@@ -57,11 +57,13 @@ function mostrarToast(msg) {
   if (!toggle || !overlay) return;
   function open() {
     overlay.classList.add('open');
+    document.body.classList.add('menu-open');
     document.body.style.overflow = 'hidden';
     toggle.setAttribute('aria-expanded', 'true');
   }
   function close() {
     overlay.classList.remove('open');
+    document.body.classList.remove('menu-open');
     document.body.style.overflow = '';
     toggle.setAttribute('aria-expanded', 'false');
   }
