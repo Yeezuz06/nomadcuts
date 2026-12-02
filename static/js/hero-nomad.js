@@ -13,8 +13,13 @@ function layoutMask(svg, word) {
   const h = svg.clientHeight || window.innerHeight;
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   word.setAttribute('font-size', 100);
+  // Medimos con canvas: funciona aunque la máscara esté oculta (p. ej. recarga a mitad del scroll)
   let len = 0;
-  try { len = word.getComputedTextLength(); } catch (e) {}
+  try {
+    const ctx = (layoutMask._c ||= document.createElement('canvas')).getContext('2d');
+    ctx.font = "400 100px Anton, Impact, 'Arial Narrow', sans-serif";
+    len = ctx.measureText('NOMAD').width * 0.99;   // letter-spacing -.01em
+  } catch (e) {}
   const target = w * (w < 700 ? 0.9 : 0.84);
   let size = len ? (100 * target) / len : w * 0.3;
   size = Math.min(size, h * 0.62);
@@ -242,7 +247,7 @@ function initHero(hero, svg, word) {
   const applyMask = () => {
     const p = zoomOrigin(svg, word);
     svg.style.transformOrigin = `${p.x}px ${p.y}px`;
-    svg.style.transform = `scale(${o.scale})`;
+    svg.style.transform = o.scale <= 1.001 ? 'none' : `scale(${o.scale})`;
   };
   applyMask();
 
