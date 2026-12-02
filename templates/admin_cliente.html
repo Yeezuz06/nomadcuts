@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}{{ c.nombre or 'Cliente' }} — Admin NomadCuts{% endblock %}
+
+{% set ESTADOS = {'completada': ('Completado', 'green'), 'confirmada': ('Confirmada', 'gold'),
+                  'pendiente_pago': ('Pendiente de pago', 'gold'), 'por_revisar': ('Por revisar', 'gold'),
+                  'rechazada': ('Rechazada', 'gray'), 'no_asistio': ('No asistió', 'red')} %}
+
+{% block content %}
+<div class="container adm-wrap">
+  <div class="adm-top">
+    <div>
+      <span class="tag">Cliente · {{ c.tel_bonito }}</span>
+      <h1>{{ c.nombre or 'Sin nombre' }}</h1>
+    </div>
+    <div class="adm-actions">
+      <a href="{{ url_for('admin_nueva_cita', tel=c.tel) }}" class="btn btn-primary">+ Nueva cita</a>
+      <a href="https://wa.me/{{ c.tel }}" target="_blank" rel="noopener" class="btn btn-outline">WhatsApp</a>
+      <a href="{{ url_for('admin_clientes') }}" class="btn btn-outline">← Clientes</a>
+    </div>
+  </div>
+
+  {% if ok %}<div class="adm-ok">✓ Cita guardada.</div>{% endif %}
+  {% if guardado %}<div class="adm-ok">✓ Datos del cliente guardados.</div>{% endif %}
+
+  <div class="adm-kpis">
+    <div class="adm-kpi"><b>{{ c.cortes }}</b><span>Cortes</span></div>
+    <div class="adm-kpi">
+      <b><span class="adm-stamps" style="gap:6px;">{% for i in range(sellos_meta) %}<i class="{{ 'on' if i < c.sellos }}" style="width:16px;height:16px;"></i>{% endfor %}</span></b>
+      <span>{% if c.proximo_gratis %}🎁 El próximo corte es gratis{% else %}{{ c.sellos }}/{{ sellos_meta }} sellos · faltan {{ sellos_meta - c.sellos }} para el gratis{% endif %}</span>
+    </div>
+    <div class="adm-kpi"><b>${{ '%.0f'|format(c.gasto) }}</b><span>Total gastado</span></div>
+    <div class="adm-kpi"><b>{{ c.dias if c.dias is not none else '—' }}</b><span>Días desde el último corte</span></div>
+    <div class="adm-kpi"><b>{{ referidos|length }}</b><span>Amigos referidos</span></div>
+  </div>
+
+  <div class="adm-grid2">
+    <div>
+      <h2 class="adm-h2" style="margin-bottom:16px;">Datos</h2>
+      <form method="POST" class="adm-form">
+        <div class="adm-field"><label for="nombre">Nombre</label>
+          <input id="nombre" name="nombre" value="{{ c.nombre }}"></div>
+        <div class="row2">
+          <div class="adm-field"><label for="cumple">Cumpleaños (MM-DD)</label>
+            <input id="cumple" name="cumple" value="{{ c.cumple }}" placeholder="08-24" pattern="\d{2}-\d{2}"></div>
+          <div class="adm-field"><label for="email">Correo</label>
+            <input id="email" name="email" type="email" value="{{ c.email }}"></div>
+        </div>
+        <div class="adm-field"><label for="direccion">Dirección</label>
+          <input id="direccion" name="direccion" value="{{ c.direccion }}"></div>
+        <div class="adm-field"><label for="referido_por">Referido por (teléfono)</label>
+          <input id="referido_por" name="referido_por" value="{{ c.referido_por }}" inputmode="tel">
+          {% if c.referido_por %}<span class="adm-sub">→ <a class="adm-name" href="{{ url_for('admin_cliente', tel=c.referido_por) }}">{{ nombres.get(c.referido_por) or c.referido_por }}</a></span>{% endif %}
+        </div>
+        <div class="adm-field"><label for="notas">Notas (estilo, preferencias)</label>
+          <textarea id="notas" name="notas" rows="3">{{ c.notas }}</textarea></div>
+        <div><button class="btn btn-outline">Guardar datos</button></div>
+      </form>
+
+      {% if referidos %}
+      <h2 class="adm-h2" style="margin:40px 0 12px;">Amigos que refirió</h2>
+      <div class="adm-list">
+        {% for r in referidos %}
+        <div class="adm-row"><div class="adm-row-main">
+          <a class="adm-name" href="{{ url_for('admin_cliente', tel=r.tel) }}">{{ r.nombre or r.tel_bonito }}</a>
+          <span class="adm-sub">{{ r.cortes }} corte{{ 's' if r.cortes != 1 }}</span>
+        </div></div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div>
+      <h2 class="adm-h2" style="margin-bottom:16px;">Historial de citas</h2>
+      {% if c.citas %}
+      <div class="adm-list">
+        {% for x in c.citas|reverse %}
+        {% set est = ESTADOS.get(x.estado, (x.estado, 'gray')) %}
+        <div class="adm-row">
+          <div class="adm-row-main">
+            <span class="adm-name">{{ x.servicio.split('—')[0].strip() }} · ${{ '%g'|format(x.precio or 0) }}</span>
+            <span class="adm-sub">{{ x.fecha }} {{ x.hora }} · {{ x.origen or 'web' }}{% if x.cupon %} · 🎟 {{ x.cupon }}{% endif %}</span>
+            {% if alertas.get(x.id) %}<span class="adm-badge red">{{ alertas[x.id] }}</span>{% endif %}
+            {% if x.notas %}<span class="adm-sub">“{{ x.notas }}”</span>{% endif %}
+          </div>
+          <div class="adm-row-actions">
+            <span class="adm-badge {{ est[1] }}">{{ est[0] }}</span>
+            {% if x.estado == 'confirmada' and x.fecha <= hoy %}
+            <form method="POST" action="{{ url_for('completar_cita', cita_id=x.id) }}" class="adm-inline">
+              <input type="hidden" name="volver" value="{{ url_for('admin_cliente', tel=c.tel) }}">
+              <input type="hidden" name="precio" value="{{ '%g'|format(x.precio or 0) }}">
+              <button class="btn btn-primary adm-btn">Completado</button>
+            </form>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="adm-empty">Sin citas todavía.</div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

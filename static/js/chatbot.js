@@ -39,6 +39,7 @@
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
 
   function init() {
+    if (location.pathname.indexOf("/admin") === 0) return;
     var fab = el('button', 'ncb-fab');
     fab.type = 'button';
     fab.setAttribute('aria-label', 'Abrir asistente virtual');

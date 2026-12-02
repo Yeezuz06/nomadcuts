@@ -13,6 +13,7 @@ from datetime import datetime, date, timedelta, timezone
 import os
 import config
 import db as dbmod
+import crm
 from db import get_db
 
 app = Flask(__name__)
@@ -86,6 +87,9 @@ def init_db():
             if p:
                 conn.execute('UPDATE citas SET precio=? WHERE id=?', (p, r['id']))
         conn.commit()
+
+        # Registro de clientes: rellena teléfonos normalizados y crea clientes
+        crm.sincronizar(conn)
 
 
 # ── Helpers de horario ────────────────────────────────────────
@@ -443,8 +447,6 @@ def agendar():
         hora      = request.form['hora']
         notas     = request.form.get('notas', '')
         cupon     = request.form.get('cupon', '').strip().upper()[:30]
-        if cupon:
-            notas = f'[Cupón: {cupon}] ' + notas
         direccion = request.form.get('direccion', '').strip()
 
         db = get_db()
@@ -468,11 +470,13 @@ def agendar():
             return render_template('agendar.html',
                 error='Ese horario ya está reservado. Elige otra hora.')
 
+        tel = crm.guardar_cliente(db, telefono, nombre, email, direccion)
         cursor = db.execute('''
-            INSERT INTO citas (nombre,email,telefono,servicio,fecha,hora,notas,direccion,precio,estado)
-            VALUES (?,?,?,?,?,?,?,?,?,'pendiente_pago')
+            INSERT INTO citas (nombre,email,telefono,servicio,fecha,hora,notas,direccion,precio,estado,
+                               origen,cupon,tel)
+            VALUES (?,?,?,?,?,?,?,?,?,'pendiente_pago','web',?,?)
         ''', (nombre, email, telefono, servicio, fecha, hora, notas, direccion,
-              precio_de_servicio(servicio)))
+              crm.precio_con_cupon(servicio, cupon), cupon, tel))
         cita_id = cursor.lastrowid
         db.commit()
 
@@ -641,8 +645,13 @@ def admin():
         "SELECT * FROM citas WHERE estado='confirmada' AND fecha>=? ORDER BY fecha,hora LIMIT 30",
         (hoy,)).fetchall()
     pasadas     = db.execute(
-        "SELECT * FROM citas WHERE estado='confirmada' AND fecha<? ORDER BY fecha DESC LIMIT 20",
+        "SELECT * FROM citas WHERE estado='confirmada' AND fecha<=? ORDER BY fecha DESC, hora DESC LIMIT 40",
         (hoy,)).fetchall()
+    por_revisar = db.execute(
+        "SELECT * FROM citas WHERE estado='por_revisar' ORDER BY fecha,hora").fetchall()
+    completadas_mes = db.execute(
+        "SELECT COUNT(*) FROM citas WHERE estado='completada' AND fecha>=?",
+        (hoy[:7] + '-01',)).fetchone()[0]
     rechazadas  = db.execute(
         "SELECT * FROM citas WHERE estado='rechazada' ORDER BY fecha DESC LIMIT 10").fetchall()
 
@@ -662,15 +671,17 @@ def admin():
         pasadas=pasadas, rechazadas=rechazadas,
         horario=horario, dias=DIAS_SEMANA, hoy=hoy,
         resenas=resenas, citas_hoy=citas_hoy,
+        por_revisar=por_revisar, completadas_mes=completadas_mes,
         ganado_mes=_resumen_dinero(
-            db.execute("SELECT fecha, estado, precio FROM citas WHERE estado='confirmada'").fetchall(),
+            db.execute("SELECT fecha, estado, precio FROM citas WHERE estado IN ('confirmada','completada')").fetchall(),
             hoy)['ganado_mes'])
 
 
 def _resumen_dinero(citas, hoy):
     """Suma lo ganado (citas confirmadas ya realizadas) total y por mes."""
     mes_actual = hoy[:7]
-    realizadas = [c for c in citas if c['estado'] == 'confirmada' and c['fecha'] <= hoy]
+    realizadas = [c for c in citas if crm.es_realizada(c, hoy) or
+                  (c['estado'] == 'confirmada' and c['fecha'] == hoy)]
     proximas   = [c for c in citas if c['estado'] == 'confirmada' and c['fecha'] > hoy]
     por_mes = {}
     for c in realizadas:
@@ -727,8 +738,9 @@ def confirmar_cita(cita_id):
     if cita:
         db.execute("UPDATE citas SET estado='confirmada' WHERE id=?", (cita_id,))
         db.commit()
-        email_confirmacion_final(cita['nombre'], cita['email'],
-            cita['servicio'], cita['fecha'], cita['hora'], cita_id)
+        if cita['email']:
+            email_confirmacion_final(cita['nombre'], cita['email'],
+                cita['servicio'], cita['fecha'], cita['hora'], cita_id)
     return redirect(url_for('admin'))
 
 
@@ -740,7 +752,8 @@ def rechazar_cita(cita_id):
     if cita:
         db.execute("UPDATE citas SET estado='rechazada' WHERE id=?", (cita_id,))
         db.commit()
-        email_rechazo(cita['nombre'], cita['email'], cita_id)
+        if cita['email'] and cita['estado'] == 'pendiente_pago':
+            email_rechazo(cita['nombre'], cita['email'], cita_id)
     return redirect(url_for('admin'))
 
 
@@ -775,6 +788,168 @@ def guardar_horario():
             (activo, hora_inicio, hora_fin, dia))
     db.commit()
     return redirect(url_for('admin') + '#horario')
+
+
+# ── Registro de clientes (CRM) ────────────────────────────────
+
+def _crear_cita_admin(db, f, origen):
+    """Crea una cita desde el panel o la API. f = dict con los campos."""
+    tel = crm.guardar_cliente(db, f.get('telefono', ''), f.get('nombre', '').strip(),
+                              f.get('email', '').strip(), f.get('direccion', '').strip(),
+                              f.get('referido_por', ''))
+    servicio = f.get('servicio') or crm.SERVICIOS[0][0]
+    cupon = (f.get('cupon') or '').strip().upper()[:30]
+    try:
+        precio = float(str(f.get('precio', '')).replace(',', '.'))
+    except ValueError:
+        precio = crm.precio_con_cupon(servicio, cupon)
+    estado = f.get('estado') or 'confirmada'
+    cur = db.execute(
+        'INSERT INTO citas (nombre,email,telefono,servicio,fecha,hora,notas,direccion,precio,estado,'
+        'origen,cupon,referido_por,tel) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        (f.get('nombre', '').strip() or 'Cliente', f.get('email', '').strip(),
+         f.get('telefono', '').strip(), servicio, f.get('fecha'), f.get('hora') or '00:00',
+         f.get('notas', '').strip(), f.get('direccion', '').strip(), precio, estado,
+         origen, cupon, crm.normalizar_tel(f.get('referido_por', '')), tel))
+    db.commit()
+    return cur.lastrowid, tel
+
+
+@app.route('/admin/nueva-cita', methods=['GET', 'POST'])
+@admin_requerido
+def admin_nueva_cita():
+    db = get_db()
+    hoy = hoy_panama().isoformat()
+    if request.method == 'POST':
+        f = request.form.to_dict()
+        if not crm.normalizar_tel(f.get('telefono')) or not f.get('fecha'):
+            return render_template('admin_nueva_cita.html', error='Falta el teléfono o la fecha.',
+                                   f=f, servicios=crm.SERVICIOS, cupones=crm.CUPONES, hoy=hoy, ok=None)
+        f['estado'] = 'completada' if f.get('realizada') else 'confirmada'
+        _, tel = _crear_cita_admin(db, f, f.get('origen') or 'whatsapp')
+        if f.get('seguir'):
+            return redirect(url_for('admin_nueva_cita', ok=1))
+        return redirect(url_for('admin_cliente', tel=tel, ok=1))
+    f = {'fecha': hoy, 'origen': 'whatsapp'}
+    tel = request.args.get('tel', '')
+    if tel:
+        cl = db.execute('SELECT * FROM clientes WHERE tel=?', (crm.normalizar_tel(tel),)).fetchone()
+        if cl:
+            f.update(telefono=crm.tel_bonito(cl['tel']), nombre=cl['nombre'],
+                     direccion=cl['direccion'], email=cl['email'])
+    return render_template('admin_nueva_cita.html', error=None, f=f, ok=request.args.get('ok'),
+                           servicios=crm.SERVICIOS, cupones=crm.CUPONES, hoy=hoy)
+
+
+@app.route('/admin/api/cliente')
+@admin_requerido
+def admin_api_cliente():
+    """Autocompletar por teléfono en el formulario de nueva cita."""
+    db = get_db()
+    tel = crm.normalizar_tel(request.args.get('tel', ''))
+    if len(tel) < 10:
+        return jsonify({})
+    lista, _ = crm.resumen_clientes(db, hoy_panama())
+    cl = next((c for c in lista if c['tel'] == tel), None)
+    if not cl:
+        return jsonify({'nuevo': True})
+    return jsonify({'nombre': cl['nombre'], 'direccion': cl['direccion'], 'email': cl['email'],
+                    'cortes': cl['cortes'], 'sellos': cl['sellos'],
+                    'proximo_gratis': cl['proximo_gratis'], 'cumple_mes': cl['cumple_mes']})
+
+
+@app.route('/admin/cita/<int:cita_id>/completar', methods=['POST'])
+@admin_requerido
+def completar_cita(cita_id):
+    db = get_db()
+    try:
+        precio = max(0.0, float(request.form.get('precio', '').replace(',', '.')))
+        db.execute("UPDATE citas SET estado='completada', precio=? WHERE id=?", (precio, cita_id))
+    except ValueError:
+        db.execute("UPDATE citas SET estado='completada' WHERE id=?", (cita_id,))
+    db.commit()
+    return redirect(_volver(url_for('admin') + '#por-cerrar'))
+
+
+@app.route('/admin/cita/<int:cita_id>/no-asistio', methods=['POST'])
+@admin_requerido
+def no_asistio_cita(cita_id):
+    db = get_db()
+    db.execute("UPDATE citas SET estado='no_asistio' WHERE id=?", (cita_id,))
+    db.commit()
+    return redirect(_volver(url_for('admin') + '#por-cerrar'))
+
+
+def _volver(defecto):
+    v = request.form.get('volver', '')
+    return v if v.startswith('/admin') else defecto
+
+
+@app.route('/admin/clientes')
+@admin_requerido
+def admin_clientes():
+    db = get_db()
+    lista, totales = crm.resumen_clientes(db, hoy_panama())
+    filtro = request.args.get('f', '')
+    if filtro == 'recuperar':
+        lista = [c for c in lista if c['recuperar']]
+    elif filtro == 'gratis':
+        lista = [c for c in lista if c['proximo_gratis']]
+    elif filtro == 'cumple':
+        lista = [c for c in lista if c['cumple_mes']]
+    return render_template('admin_clientes.html', clientes=lista, t=totales, filtro=filtro,
+                           sellos_meta=crm.SELLOS_PARA_GRATIS)
+
+
+@app.route('/admin/cliente/<tel>', methods=['GET', 'POST'])
+@admin_requerido
+def admin_cliente(tel):
+    db = get_db()
+    tel = crm.normalizar_tel(tel)
+    if request.method == 'POST':
+        db.execute('UPDATE clientes SET nombre=?, email=?, direccion=?, cumple=?, notas=?, referido_por=? '
+                   'WHERE tel=?',
+                   (request.form.get('nombre', '').strip(), request.form.get('email', '').strip(),
+                    request.form.get('direccion', '').strip(), request.form.get('cumple', '').strip()[:5],
+                    request.form.get('notas', '').strip(),
+                    crm.normalizar_tel(request.form.get('referido_por', '')), tel))
+        db.commit()
+        return redirect(url_for('admin_cliente', tel=tel, guardado=1))
+    lista, _ = crm.resumen_clientes(db, hoy_panama())
+    cl = next((c for c in lista if c['tel'] == tel), None)
+    if not cl:
+        return redirect(url_for('admin_clientes'))
+    nombres = {c['tel']: c['nombre'] for c in lista}
+    referidos = [c for c in lista if c['referido_por'] == tel]
+    alertas = {c['id']: crm.alerta_cupon(db, c) for c in cl['citas'] if c['cupon']}
+    return render_template('admin_cliente.html', c=cl, nombres=nombres, referidos=referidos,
+                           alertas=alertas, hoy=hoy_panama().isoformat(),
+                           sellos_meta=crm.SELLOS_PARA_GRATIS, cupones=crm.CUPONES,
+                           guardado=request.args.get('guardado'), ok=request.args.get('ok'))
+
+
+@app.route('/api/citas', methods=['POST'])
+def api_crear_cita():
+    """
+    Para automatizaciones (n8n + WhatsApp): crea una cita 'por_revisar' que el barbero
+    confirma desde el panel. Header X-API-Token = AUTOMATION_TOKEN.
+    JSON: telefono, nombre, servicio, fecha (YYYY-MM-DD), hora, direccion, notas, cupon,
+    referido_por, origen.
+    """
+    token = request.headers.get('X-API-Token', '')
+    if not config.AUTOMATION_TOKEN or not hmac.compare_digest(token, config.AUTOMATION_TOKEN):
+        return jsonify({'error': 'unauthorized'}), 401
+    f = {k: str(v) for k, v in (request.get_json(silent=True) or {}).items() if v is not None}
+    if not crm.normalizar_tel(f.get('telefono')) or not re.match(r'^\d{4}-\d{2}-\d{2}$', f.get('fecha', '')):
+        return jsonify({'error': 'telefono y fecha (YYYY-MM-DD) son obligatorios'}), 400
+    validos = [v for v, _, _ in crm.SERVICIOS]
+    if f.get('servicio') not in validos:
+        f['servicio'] = next((v for v, n, _ in crm.SERVICIOS
+                              if n.lower() == f.get('servicio', '').lower()), validos[0])
+    f['estado'] = 'por_revisar'
+    f.pop('precio', None)
+    cita_id, tel = _crear_cita_admin(get_db(), f, (f.get('origen') or 'whatsapp-auto')[:20])
+    return jsonify({'ok': True, 'cita_id': cita_id, 'cliente': tel}), 201
 
 
 # ── Ruta de demo (temporal) ───────────────────────────────────

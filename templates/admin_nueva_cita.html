@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Nueva cita — Admin NomadCuts{% endblock %}
+
+{% block content %}
+<div class="container adm-wrap">
+  <div class="adm-top">
+    <div>
+      <span class="tag">Panel · Registrar</span>
+      <h1>Nueva cita</h1>
+    </div>
+    <div class="adm-actions">
+      <a href="{{ url_for('admin_clientes') }}" class="btn btn-outline">Clientes</a>
+      <a href="{{ url_for('admin') }}" class="btn btn-outline">← Panel</a>
+    </div>
+  </div>
+
+  {% if ok %}<div class="adm-ok">✓ Cita guardada. Puedes registrar la siguiente.</div>{% endif %}
+  {% if error %}<div class="adm-err">{{ error }}</div>{% endif %}
+
+  <form method="POST" class="adm-form" id="nc-form" autocomplete="off">
+    <div class="adm-field">
+      <label for="telefono">Teléfono (WhatsApp)</label>
+      <input type="tel" id="telefono" name="telefono" required inputmode="tel" placeholder="6000-0000"
+             value="{{ f.telefono or '' }}" autofocus>
+    </div>
+    <div class="adm-info" id="cl-info"></div>
+
+    <div class="row2">
+      <div class="adm-field">
+        <label for="nombre">Nombre</label>
+        <input type="text" id="nombre" name="nombre" required value="{{ f.nombre or '' }}">
+      </div>
+      <div class="adm-field">
+        <label for="servicio">Servicio</label>
+        <select id="servicio" name="servicio">
+          {% for valor, nombre, precio in servicios %}
+          <option value="{{ valor }}" data-precio="{{ precio }}" {% if f.servicio == valor %}selected{% endif %}>{{ nombre }} · ${{ '%g'|format(precio) }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="adm-field">
+        <label for="fecha">Fecha</label>
+        <input type="date" id="fecha" name="fecha" required value="{{ f.fecha or hoy }}">
+      </div>
+      <div class="adm-field">
+        <label for="hora">Hora</label>
+        <input type="time" id="hora" name="hora" step="900" value="{{ f.hora or '' }}">
+      </div>
+    </div>
+
+    <div class="adm-field">
+      <label for="direccion">Dirección</label>
+      <input type="text" id="direccion" name="direccion" value="{{ f.direccion or '' }}" placeholder="Edificio, apto, barrio">
+    </div>
+
+    <div class="row2">
+      <div class="adm-field">
+        <label for="cupon">Cupón</label>
+        <select id="cupon" name="cupon">
+          <option value="">Sin cupón</option>
+          {% for code, desc in cupones.items() %}
+          <option value="{{ code }}" {% if (f.cupon or '') == code %}selected{% endif %}>{{ code }} · {{ desc }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="adm-field">
+        <label for="precio">Precio a cobrar ($)</label>
+        <input type="number" id="precio" name="precio" step="0.5" min="0" value="{{ f.precio or '' }}">
+      </div>
+    </div>
+
+    <div class="adm-field">
+      <label for="referido_por">¿Quién lo refirió? (teléfono, opcional)</label>
+      <input type="tel" id="referido_por" name="referido_por" inputmode="tel" value="{{ f.referido_por or '' }}">
+    </div>
+
+    <div class="row2">
+      <div class="adm-field">
+        <label for="origen">Cómo reservó</label>
+        <select id="origen" name="origen">
+          {% for o, n in [('whatsapp','WhatsApp'),('instagram','Instagram'),('referido','Referido'),('presencial','En persona'),('web','Web')] %}
+          <option value="{{ o }}" {% if f.origen == o %}selected{% endif %}>{{ n }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="adm-field">
+        <label for="notas">Notas</label>
+        <input type="text" id="notas" name="notas" value="{{ f.notas or '' }}" placeholder="Low fade, cuidado con la nuca…">
+      </div>
+    </div>
+
+    <label class="adm-check"><input type="checkbox" name="realizada" id="realizada" {% if f.realizada %}checked{% endif %}>
+      El corte ya se hizo (para registrar cortes pasados)</label>
+
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px;">
+      <button type="submit" class="btn btn-primary">Guardar cita</button>
+      <button type="submit" name="seguir" value="1" class="btn btn-outline">Guardar y registrar otra</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var tel = $('telefono'), info = $('cl-info'), precio = $('precio'), tocado = !!precio.value;
+  var cliente = null;
+
+  function sugerido() {
+    var opt = $('servicio').selectedOptions[0], base = parseFloat(opt.dataset.precio), c = $('cupon').value;
+    if (c === 'BIENVENIDO' || c === 'AMIGO') return Math.max(0, base - 3);
+    if (c === 'OFICINA10') return Math.round(base * 0.9 * 100) / 100;
+    if (c === 'CUMPLE' && opt.value.indexOf('Corte y barba') === 0) return 20;
+    if (c === 'TARJETA') return 0;
+    return base;
+  }
+  function actualizarPrecio() { if (!tocado) precio.value = sugerido(); }
+  precio.addEventListener('input', function () { tocado = true; });
+  $('servicio').addEventListener('change', function () { tocado = false; actualizarPrecio(); });
+  $('cupon').addEventListener('change', function () { tocado = false; actualizarPrecio(); });
+  actualizarPrecio();
+
+  var t;
+  function buscar() {
+    var v = tel.value.replace(/\D/g, '');
+    if (v.length < 7) { info.className = 'adm-info'; return; }
+    fetch('{{ url_for("admin_api_cliente") }}?tel=' + encodeURIComponent(tel.value))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.nuevo) {
+          cliente = null;
+          info.innerHTML = '🆕 Cliente nuevo. Puede usar el cupón <b>BIENVENIDO</b>.';
+          info.className = 'adm-info show';
+          return;
+        }
+        if (!d.nombre && d.cortes === undefined) return;
+        cliente = d;
+        if (!$('nombre').value) $('nombre').value = d.nombre || '';
+        if (!$('direccion').value) $('direccion').value = d.direccion || '';
+        var txt = '👤 <b>' + (d.nombre || 'Cliente') + '</b> · ' + d.cortes + ' corte' + (d.cortes === 1 ? '' : 's') +
+                  ' · ' + d.sellos + '/5 sellos';
+        if (d.proximo_gratis) txt += '<br>🎁 <b>Este corte es GRATIS</b> (Tarjeta Nómada). Elige el cupón TARJETA.';
+        if (d.cumple_mes) txt += '<br>🎂 Está de cumpleaños este mes: barba incluida (cupón CUMPLE).';
+        info.innerHTML = txt;
+        info.className = 'adm-info show';
+        if (d.proximo_gratis && !$('cupon').value) { $('cupon').value = 'TARJETA'; tocado = false; actualizarPrecio(); }
+      }).catch(function () {});
+  }
+  tel.addEventListener('input', function () { clearTimeout(t); t = setTimeout(buscar, 350); });
+  if (tel.value) buscar();
+})();
+</script>
+{% endblock %}

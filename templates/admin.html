@@ -12,7 +12,13 @@
       <h1 style="font-family:var(--font-d);font-size:36px;margin-top:8px;">Dashboard</h1>
     </div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;">
-      <a href="{{ url_for('admin_historial') }}" class="btn btn-primary" style="font-size:12px;">
+      <a href="{{ url_for('admin_nueva_cita') }}" class="btn btn-primary" style="font-size:12px;">
+        + Nueva cita
+      </a>
+      <a href="{{ url_for('admin_clientes') }}" class="btn btn-outline" style="font-size:12px;">
+        Clientes
+      </a>
+      <a href="{{ url_for('admin_historial') }}" class="btn btn-outline" style="font-size:12px;">
         Historial y ganancias
       </a>
       <a href="{{ url_for('admin_salir') }}" class="btn btn-outline" style="font-size:12px;">
@@ -34,8 +40,8 @@
       <div style="font-size:13px;color:var(--muted);margin-top:4px;">Próximas confirmadas</div>
     </div>
     <div style="background:var(--bg-2);padding:24px 20px;">
-      <div style="font-size:32px;font-weight:700;color:var(--gold);">{{ pasadas|length }}</div>
-      <div style="font-size:13px;color:var(--muted);margin-top:4px;">Completadas</div>
+      <div style="font-size:32px;font-weight:700;color:var(--gold);">{{ completadas_mes }}</div>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px;">Cortes este mes</div>
     </div>
     <div style="background:var(--bg-2);padding:24px 20px;">
       <div style="font-size:32px;font-weight:700;color:var(--muted);">{{ rechazadas|length }}</div>
@@ -46,6 +52,56 @@
         ${{ '%.0f'|format(ganado_mes) }}</div>
       <div style="font-size:13px;color:var(--muted);margin-top:4px;">Ganado este mes →</div>
     </a>
+  </div>
+
+  {% if por_revisar %}
+  <!-- ══ POR REVISAR (llegaron solas desde WhatsApp) ══ -->
+  <div class="adm-block" id="por-revisar">
+    <h2 class="adm-h2">📲 Llegaron por WhatsApp · revisar</h2>
+    <p class="adm-hint">Las creó la automatización. Confirma si los datos están bien.</p>
+    <div class="adm-list">
+      {% for c in por_revisar %}
+      <div class="adm-row">
+        <div class="adm-row-main">
+          <a href="{{ url_for('admin_cliente', tel=c.tel) }}" class="adm-name">{{ c.nombre }}</a>
+          <span class="adm-sub">{{ c.servicio.split('—')[0].strip() }} · {{ c.fecha }} {{ c.hora }}{% if c.direccion %} · 📍 {{ c.direccion }}{% endif %}</span>
+          {% if c.notas %}<span class="adm-sub">“{{ c.notas }}”</span>{% endif %}
+        </div>
+        <div class="adm-row-actions">
+          <form method="POST" action="{{ url_for('confirmar_cita', cita_id=c.id) }}"><button class="btn btn-primary adm-btn">Confirmar</button></form>
+          <form method="POST" action="{{ url_for('rechazar_cita', cita_id=c.id) }}"><button class="btn btn-outline adm-btn">Descartar</button></form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- ══ POR CERRAR: ¿se hizo el corte? ══ -->
+  <div class="adm-block" id="por-cerrar">
+    <h2 class="adm-h2">✂️ Por cerrar · ¿se hizo el corte?</h2>
+    <p class="adm-hint">Marca cada cita al terminar. Solo los cortes completados suman sellos y estadísticas.</p>
+    {% if pasadas %}
+    <div class="adm-list">
+      {% for c in pasadas %}
+      <div class="adm-row">
+        <div class="adm-row-main">
+          <a href="{{ url_for('admin_cliente', tel=c.tel) }}" class="adm-name">{{ c.nombre }}</a>
+          <span class="adm-sub">{{ c.servicio.split('—')[0].strip() }} · {{ c.fecha }} {{ c.hora }}{% if c.cupon %} · 🎟 {{ c.cupon }}{% endif %}</span>
+        </div>
+        <div class="adm-row-actions">
+          <form method="POST" action="{{ url_for('completar_cita', cita_id=c.id) }}" class="adm-inline">
+            <span class="adm-money">$<input type="number" name="precio" step="0.5" min="0" value="{{ '%g'|format(c.precio or 0) }}" aria-label="Cobrado"></span>
+            <button class="btn btn-primary adm-btn">Completado</button>
+          </form>
+          <form method="POST" action="{{ url_for('no_asistio_cita', cita_id=c.id) }}"><button class="btn btn-outline adm-btn">No asistió</button></form>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="adm-empty">Todo al día. 🎉</div>
+    {% endif %}
   </div>
 
   <!-- ══ RUTA DEL DÍA ══ -->
@@ -327,27 +383,6 @@
       </button>
     </form>
   </div>
-
-  <!-- ══ HISTORIAL ══ -->
-  {% if pasadas %}
-  <div style="margin-bottom:40px;">
-    <h2 style="font-family:var(--font-d);font-size:22px;margin-bottom:20px;color:var(--muted);">
-      Historial
-    </h2>
-    <div style="border:1px solid var(--border);border-radius:var(--radius);
-                overflow:hidden;opacity:.55;">
-      {% for c in pasadas %}
-      <div style="display:flex;gap:20px;padding:12px 24px;border-top:1px solid var(--border);
-                  background:var(--bg-2);font-size:13px;flex-wrap:wrap;">
-        <span style="color:var(--muted);">{{ c.fecha }}</span>
-        <span style="font-weight:500;">{{ c.nombre }}</span>
-        <span style="color:var(--muted);">{{ c.servicio.split('—')[0].strip() }}</span>
-        <span style="color:var(--muted);">{{ c.hora }}</span>
-      </div>
-      {% endfor %}
-    </div>
-  </div>
-  {% endif %}
 
   <!-- ══ RESEÑAS ══ -->
   <div style="margin-bottom:56px;" id="resenas">

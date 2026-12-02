@@ -172,6 +172,20 @@ CREATE TABLE IF NOT EXISTS resenas (
 );
 ALTER TABLE citas ADD COLUMN IF NOT EXISTS direccion TEXT DEFAULT '';
 ALTER TABLE citas ADD COLUMN IF NOT EXISTS precio REAL DEFAULT 0;
+ALTER TABLE citas ADD COLUMN IF NOT EXISTS origen TEXT DEFAULT 'web';
+ALTER TABLE citas ADD COLUMN IF NOT EXISTS cupon TEXT DEFAULT '';
+ALTER TABLE citas ADD COLUMN IF NOT EXISTS referido_por TEXT DEFAULT '';
+ALTER TABLE citas ADD COLUMN IF NOT EXISTS tel TEXT DEFAULT '';
+CREATE TABLE IF NOT EXISTS clientes (
+    tel          TEXT PRIMARY KEY,
+    nombre       TEXT NOT NULL DEFAULT '',
+    email        TEXT DEFAULT '',
+    direccion    TEXT DEFAULT '',
+    cumple       TEXT DEFAULT '',
+    notas        TEXT DEFAULT '',
+    referido_por TEXT DEFAULT '',
+    creado_en    TEXT DEFAULT to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS')
+);
 '''
 
 _SCHEMA_SQLITE = '''
@@ -200,6 +214,16 @@ CREATE TABLE IF NOT EXISTS horario (
     hora_inicio TEXT DEFAULT '08:00',
     hora_fin    TEXT DEFAULT '18:00'
 );
+CREATE TABLE IF NOT EXISTS clientes (
+    tel          TEXT PRIMARY KEY,
+    nombre       TEXT NOT NULL DEFAULT '',
+    email        TEXT DEFAULT '',
+    direccion    TEXT DEFAULT '',
+    cumple       TEXT DEFAULT '',
+    notas        TEXT DEFAULT '',
+    referido_por TEXT DEFAULT '',
+    creado_en    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
 CREATE TABLE IF NOT EXISTS resenas (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     nombre     TEXT NOT NULL,
@@ -217,7 +241,9 @@ def crear_esquema(conn):
             conn.execute(stmt)
     else:
         conn.executescript(_SCHEMA_SQLITE)
-        for col, ddl in (('direccion', 'TEXT DEFAULT ""'), ('precio', 'REAL DEFAULT 0')):
+        for col, ddl in (('direccion', 'TEXT DEFAULT ""'), ('precio', 'REAL DEFAULT 0'),
+                         ('origen', "TEXT DEFAULT 'web'"), ('cupon', 'TEXT DEFAULT ""'),
+                         ('referido_por', 'TEXT DEFAULT ""'), ('tel', 'TEXT DEFAULT ""')):
             cols = [r[1] for r in conn.execute('PRAGMA table_info(citas)').fetchall()]
             if col not in cols:
                 conn.execute(f'ALTER TABLE citas ADD COLUMN {col} {ddl}')

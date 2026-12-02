@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% block title %}Clientes — Admin NomadCuts{% endblock %}
+
+{% macro wa_link(c) -%}
+https://wa.me/{{ c.tel }}?text={{ ('Hola ' ~ (c.nombre.split(' ')[0] if c.nombre else '') ~ ', soy tu barbero de NomadCuts ✂️. ¿Te toca corte? ' ~
+  ('Tu próximo corte es GRATIS con tu Tarjeta Nómada 🎁' if c.proximo_gratis else 'Llevas ' ~ c.sellos ~ ' de 5 sellos en tu Tarjeta Nómada.') ~
+  ' Dime qué día te queda bien.')|urlencode }}
+{%- endmacro %}
+
+{% block content %}
+<div class="container adm-wrap">
+  <div class="adm-top">
+    <div>
+      <span class="tag">Panel · Registro</span>
+      <h1>Clientes</h1>
+    </div>
+    <div class="adm-actions">
+      <a href="{{ url_for('admin_nueva_cita') }}" class="btn btn-primary">+ Nueva cita</a>
+      <a href="{{ url_for('admin_historial') }}" class="btn btn-outline">Historial y ganancias</a>
+      <a href="{{ url_for('admin') }}" class="btn btn-outline">← Panel</a>
+    </div>
+  </div>
+
+  <div class="adm-kpis">
+    <div class="adm-kpi"><b>{{ t.clientes }}</b><span>Clientes con al menos 1 corte</span></div>
+    <div class="adm-kpi"><b>{{ t.nuevos_mes }}</b><span>Clientes nuevos este mes</span></div>
+    <div class="adm-kpi"><b>{{ t.pct_recurrentes }}%</b><span>Vuelven ({{ t.recurrentes }} con 2+ cortes)</span></div>
+    <div class="adm-kpi"><b>{{ t.cortes_mes }}</b><span>Cortes este mes · {{ t.cortes_total }} en total</span></div>
+    <div class="adm-kpi"><b>${{ '%.0f'|format(t.ticket) }}</b><span>Ticket promedio por corte</span></div>
+    <a class="adm-kpi" href="?f=recuperar"><b style="color:#ff9b9b;">{{ t.recuperar }}</b><span>Por recuperar (+5 semanas sin venir) →</span></a>
+    <a class="adm-kpi" href="?f=gratis"><b>{{ t.gratis }}</b><span>Tienen el próximo corte gratis →</span></a>
+  </div>
+
+  {% if t.por_origen %}
+  <p class="adm-hint">Cortes por canal:
+    {% for o, n in t.por_origen.items()|sort(attribute='1', reverse=True) %}<span class="adm-badge gray">{{ o }} · {{ n }}</span>{% endfor %}
+  </p>
+  {% endif %}
+
+  <div class="adm-filters">
+    <input type="search" class="adm-search" id="buscar" placeholder="Buscar por nombre o teléfono…" aria-label="Buscar cliente">
+    <a class="adm-chip {% if not filtro %}on{% endif %}" href="?">Todos</a>
+    <a class="adm-chip {% if filtro == 'recuperar' %}on{% endif %}" href="?f=recuperar">Por recuperar</a>
+    <a class="adm-chip {% if filtro == 'gratis' %}on{% endif %}" href="?f=gratis">Corte gratis</a>
+    <a class="adm-chip {% if filtro == 'cumple' %}on{% endif %}" href="?f=cumple">Cumpleaños del mes</a>
+  </div>
+
+  {% if clientes %}
+  <div class="adm-tablewrap">
+    <table class="adm-table" id="tabla">
+      <tr>
+        <th>Cliente</th><th class="num">Cortes</th><th>Tarjeta Nómada</th>
+        <th>Último corte</th><th class="num">Gastado</th><th>Estado</th><th></th>
+      </tr>
+      {% for c in clientes %}
+      <tr data-q="{{ (c.nombre ~ ' ' ~ c.tel)|lower }}">
+        <td>
+          <a href="{{ url_for('admin_cliente', tel=c.tel) }}" class="adm-name">{{ c.nombre or 'Sin nombre' }}</a>
+          <div class="adm-sub">{{ c.tel_bonito }}</div>
+        </td>
+        <td class="num">{{ c.cortes }}</td>
+        <td>
+          <span class="adm-stamps" aria-label="{{ c.sellos }} de {{ sellos_meta }} sellos">
+            {% for i in range(sellos_meta) %}<i class="{{ 'on' if i < c.sellos }}"></i>{% endfor %}
+          </span>
+        </td>
+        <td>{% if c.ultimo %}{{ c.ultimo }}<div class="adm-sub">hace {{ c.dias }} días</div>{% else %}<span class="adm-sub">—</span>{% endif %}</td>
+        <td class="num">${{ '%.0f'|format(c.gasto) }}</td>
+        <td>
+          {% if c.proximo_gratis %}<span class="adm-badge gold">🎁 Próximo gratis</span>{% endif %}
+          {% if c.proxima %}<span class="adm-badge green">Cita {{ c.proxima }}</span>{% endif %}
+          {% if c.recuperar %}<span class="adm-badge red">Recuperar</span>{% endif %}
+          {% if c.cumple_mes %}<span class="adm-badge gold">🎂 Cumple</span>{% endif %}
+          {% if c.referidos %}<span class="adm-badge gray">{{ c.referidos }} referido{{ 's' if c.referidos > 1 }}</span>{% endif %}
+          {% if not c.cortes and not c.proxima %}<span class="adm-badge gray">Sin cortes</span>{% endif %}
+        </td>
+        <td>
+          {% if c.recuperar or c.proximo_gratis %}
+          <a class="adm-wa" href="{{ wa_link(c) }}" target="_blank" rel="noopener">WhatsApp →</a>
+          {% else %}
+          <a class="adm-sub" href="{{ url_for('admin_nueva_cita', tel=c.tel) }}">+ cita</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="adm-empty">No hay clientes en esta vista.</div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var q = document.getElementById('buscar');
+  if (!q) return;
+  q.addEventListener('input', function () {
+    var v = q.value.toLowerCase().replace(/[\s\-+]/g, '');
+    document.querySelectorAll('#tabla tr[data-q]').forEach(function (tr) {
+      tr.style.display = tr.dataset.q.replace(/[\s\-+]/g, '').indexOf(v) >= 0 ? '' : 'none';
+    });
+  });
+})();
+</script>
+{% endblock %}
