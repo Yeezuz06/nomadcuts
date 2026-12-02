@@ -12,30 +12,61 @@
 
 {% block content %}
 
-<!-- ── Hero ─────────────────────────────────────────────────── -->
-<section class="ed-hero">
+<!-- ── Hero inmersivo: el video avanza con el scroll ───────────── -->
+<section class="ed-hero ed-hero--story" id="hero" aria-labelledby="hero-title">
   <div class="ed-hero-media" aria-hidden="true">
     <video class="hero-video"
            src="{{ url_for('static', filename='img/hero.mp4') }}"
-           poster="{{ url_for('static', filename='img/hero.jpg') }}"
+           poster="{{ url_for('static', filename='img/hero/d/f001.webp') }}"
            autoplay muted loop playsinline webkit-playsinline preload="metadata"></video>
+    <canvas class="hero-canvas"></canvas>
   </div>
-  <div class="ed-hero-inner">
-    <span class="ed-label">Barbería a domicilio · Panamá</span>
-    <h1>El corte que <em>mereces</em>, donde estés.</h1>
-    <p class="ed-hero-sub">
-      Una barbería de primer nivel que llega a tu casa u oficina,
-      con todo el equipo y el cuidado de un salón.
-    </p>
-    <div class="ed-hero-actions">
-      <a href="{{ url_for('agendar') }}" class="btn btn-primary">Reservar cita</a>
-      <a href="#servicios" class="ed-link">Ver la carta</a>
+
+  <div class="hero-chapters">
+    <div class="hero-ch hero-ch--intro" data-ch="0">
+      <span class="ed-label">Barbería a domicilio · Panamá</span>
+      <h1 id="hero-title">El corte que <em>mereces</em>, donde estés.</h1>
+      <p class="ed-hero-sub">
+        Una barbería de primer nivel que llega a tu casa u oficina,
+        con todo el equipo y el cuidado de un salón.
+      </p>
+      <div class="ed-hero-actions">
+        <a href="{{ url_for('agendar') }}" class="btn btn-primary">Reservar cita</a>
+        <a href="#servicios" class="ed-link">Ver la carta</a>
+      </div>
     </div>
-    <div class="ed-hero-meta">
-      <span>Depósito <strong>$5</strong> por Yappy</span>
-      <span>Llevamos <strong>todo el equipo</strong></span>
+
+    <div class="hero-ch" data-ch="1" aria-hidden="true">
+      <span class="ed-label">El equipo</span>
+      <p class="hero-ch-title">Máquinas, tijeras y <em>navaja</em>.</p>
+      <p class="ed-hero-sub">Todo lo de un salón profesional, en un solo maletín.</p>
+    </div>
+
+    <div class="hero-ch" data-ch="2" aria-hidden="true">
+      <span class="ed-label">A domicilio</span>
+      <p class="hero-ch-title">Viaja <em>hasta ti</em>.</p>
+      <p class="ed-hero-sub">Tu casa, tu oficina o tu hotel en Ciudad de Panamá. Sin filas ni tráfico.</p>
+    </div>
+
+    <div class="hero-ch hero-ch--final" data-ch="3" aria-hidden="true">
+      <span class="ed-label">Tu momento</span>
+      <p class="hero-ch-title">Tú solo <em>te sientas</em>.</p>
+      <div class="ed-hero-actions">
+        <a href="{{ url_for('agendar') }}" class="btn btn-primary" tabindex="-1">Reservar cita</a>
+        <a href="{{ url_for('estilos') }}" class="ed-link" tabindex="-1">Elegir estilo</a>
+      </div>
+      <div class="ed-hero-meta">
+        <span>Desde <strong>$12</strong></span>
+        <span>Depósito <strong>$5</strong> por Yappy</span>
+        <span>Llevamos <strong>todo el equipo</strong></span>
+      </div>
     </div>
   </div>
+
+  <div class="hero-rail" aria-hidden="true">
+    <span class="hero-rail-bar"><i></i></span>
+  </div>
+  <div class="hero-cue" aria-hidden="true"><span>Desliza</span><i></i></div>
 </section>
 
 <!-- ── Manifiesto + tijeras 3D ──────────────────────────────── -->
