@@ -164,11 +164,14 @@ function initHero(hero, svg, word) {
 
   const vtex = new THREE.VideoTexture(video);
   vtex.minFilter = THREE.LinearFilter;
-  video.addEventListener('loadeddata', () => {
+  const useVideo = () => {
     slides[0].tex = vtex;
     slides[0].asp = (video.videoWidth / video.videoHeight) || 16 / 9;
     hero.classList.add('nx-on');
-  });
+  };
+  // El video puede haber cargado antes de que este módulo corra
+  if (video.readyState >= 2) useVideo();
+  else video.addEventListener('loadeddata', useVideo, { once: true });
   const playVideo = () => { const p = video.play(); if (p && p.catch) p.catch(() => {}); };
   video.addEventListener('canplay', playVideo, { once: true });
   playVideo();
