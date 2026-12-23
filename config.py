@@ -33,6 +33,7 @@ BOOLEANOS = {
     # Documento maestro (todas apagadas por defecto; cada una exige además su migración):
     'AGENDA_MULTIPLE': False,              # O4: varias agendas simultáneas (0011 + 0012 y modo «multiple» en la base)
     'LIQUIDACIONES_SIMULADAS': False,      # N1: comisiones y liquidaciones simuladas (0013)
+    'AVISOS_REALES': False,                # avisos por correo y ntfy desde la cola (la enciende la plataforma)
     'WEB_NUEVA': False,                    # W1: variante pública rediseñada (activable y reversible)
     'ANALITICA_PUBLICA': True,             # W1: etiquetas de analítica en páginas públicas (nunca en pruebas ni privadas)
     'AUTOMATIZACION': False,               # UX-04: ciclo automático de plazos y avisos SIMULADOS
@@ -50,6 +51,7 @@ ENTEROS = {
     'LOGIN_BLOQUEO_SEG': (900, 1, 86400),
     'TRUSTED_PROXY_HOPS': (0, 0, 3),
     'SEGUIMIENTO_VENTANA_DIAS': (30, 7, 120),   # 01D: ventana de observación tras un contacto
+    'MARGEN_SIN_MEDIR_MIN': (0, 0, 240),        # minutos entre citas cuando falta el traslado; 0 = revisión manual
     'RETENCION_HORAS': (24, 1, 168),            # O4: duración de una reserva provisional de capacidad
     'VENTANA_RESPUESTA_MIN': (10, 1, 1440),     # UX-03: minutos para responder una propuesta (ensayo)
     'INTERVALO_LARGO_MIN': (180, 30, 720),      # UX-03: hueco tras el que ya no se supone que sale de la cita anterior
@@ -212,6 +214,7 @@ PORTAL_PROFESIONALES = _booleano('PORTAL_PROFESIONALES')        # 02B: apagado p
 AGENDA_MULTIPLE = _booleano('AGENDA_MULTIPLE')
 LIQUIDACIONES_SIMULADAS = _booleano('LIQUIDACIONES_SIMULADAS')
 WEB_NUEVA = _booleano('WEB_NUEVA')
+AVISOS_REALES = _booleano('AVISOS_REALES')
 ANALITICA_PUBLICA = _booleano('ANALITICA_PUBLICA')
 RETENCION_HORAS = _entero('RETENCION_HORAS')
 # Revisión 0018 · E: invitado sin evaluación de calidad → pendiente de revisión (recomendado en el piloto; 0 = anterior)
@@ -228,6 +231,7 @@ RETORNO_ANTELACION_DIAS = _entero('RETORNO_ANTELACION_DIAS')
 RETORNO_HORA_INICIO = _entero('RETORNO_HORA_INICIO')
 RETORNO_HORA_FIN = _entero('RETORNO_HORA_FIN')
 AUTOMATIZACION = _booleano('AUTOMATIZACION')
+MARGEN_SIN_MEDIR_MIN = _entero('MARGEN_SIN_MEDIR_MIN')
 VENTANA_RESPUESTA_MIN = _entero('VENTANA_RESPUESTA_MIN')
 RECORDATORIO_HORAS = _entero('RECORDATORIO_HORAS')
 AVISO_ABONO_MIN = _entero('AVISO_ABONO_MIN')

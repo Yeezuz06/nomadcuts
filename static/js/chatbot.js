@@ -9,7 +9,7 @@
     zonas: 'Trabajamos por sectores de Ciudad de Panamá y los abrimos poco a poco. Dinos el tuyo antes de reservar y te confirmamos si llegamos.\nMira la <a href="/#zona">zona de servicio</a>.',
     agendar: 'Reservar toma menos de 2 minutos:\n1. Eliges servicio\n2. Escoges fecha, hora y dirección\n3. Confirmas con $5 por Yappy\n👉 <a href="/agendar">Reservar ahora</a>',
     pago: 'Confirmas tu cita con un depósito de $5 por Yappy y el resto lo pagas en efectivo o Yappy el día del servicio.',
-    horario: 'Horario:\n• Lunes a viernes: 8:00 a 18:00\n• Sábado: 9:00 a 16:00\nPara domingos o eventos especiales escríbenos por WhatsApp.',
+    horario: 'Atendemos de lunes a domingo, de 9:00 a. m. a 6:00 p. m.\nPara otro horario o eventos escríbenos por WhatsApp.',
     promos: 'Beneficios activos:\n• Primera cita: cupón BIENVENIDO = $3 de descuento\n• Tarjeta Nómada: $5 de descuento en tu 6º corte\n• Refiere a un amigo: $3 para ti y $3 para él\n👉 <a href="/promociones">Ver todos los beneficios</a>',
     duracion: 'Un corte toma de 30 a 45 minutos. Corte con barba, alrededor de 1 hora.',
     necesito: 'Solo un espacio con buena luz (baño, sala o balcón). Nosotros llevamos máquinas, tijeras, capa y todo el equipo.',

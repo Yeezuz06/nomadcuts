@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Plataforma nueva — Admin NomadCuts{% endblock %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab"><div><span class="tag">Plataforma</span><h1>{{ 'La plataforma nueva está encendida' if encendida else 'Encender la plataforma nueva' }}</h1></div>
+    <a class="btn btn-outline" href="{{ url_for('admin') }}">← Panel</a></div>
+  {% if error %}<div class="sg-aviso" role="alert">Se detuvo sin dañar nada: <code>{{ error }}</code>. La web sigue como estaba.</div>{% endif %}
+  <h2>1 · Tu copia</h2>
+  <p class="sg-nota">Descarga todas tus citas y clientes a esta computadora. Es un archivo privado: no lo compartas.</p>
+  <form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline" name="accion" value="descargar">Descargar copia</button></form>
+  <h2 style="margin-top:28px;">2 · Actualizar la base</h2>
+  {% if copia %}<p class="sg-nota" data-copia>Copia guardada también dentro de la base: {{ copia.tablas }} tablas y {{ copia.filas }} registros ({{ copia.en|replace('T', ' ') }}).</p>{% endif %}
+  {% if faltan %}
+  <p>Hace otra copia dentro de la base, la actualiza y carga tu perfil, tus zonas y tu horario. No cambia lo que ven los clientes.</p>
+  <form method="POST" id="avanzar"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-primary" name="accion" value="avanzar">{{ 'Continuar' if copia else 'Actualizar la base' }}</button> <span role="status">Faltan {{ faltan|length }} pasos</span></form>
+  {% if seguir %}<script>(function(){var f=document.getElementById('avanzar'),i=document.createElement('input');i.type='hidden';i.name='accion';i.value='avanzar';f.appendChild(i);f.querySelector('button').disabled=true;f.submit();})();</script>{% endif %}
+  {% else %}<p role="status" data-base-lista>✓ Base actualizada y tus datos cargados.</p>
+  <h2 style="margin-top:28px;">3 · {{ 'Volver atrás' if encendida else 'Encender' }}</h2>
+  <p>{{ 'Vuelve a mostrar la web anterior al instante. No se borra ninguna cita.' if encendida else 'Los clientes verán la reserva por zona con tu perfil, y los barberos podrán crear el suyo.' }}</p>
+  <form method="POST"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn {{ 'btn-outline' if encendida else 'btn-primary' }}" name="accion" value="{{ 'apagar' if encendida else 'encender' }}">{{ 'Volver a la web anterior' if encendida else 'Encender la plataforma nueva' }}</button></form>
+  {% endif %}
+</div>
+{% endblock %}

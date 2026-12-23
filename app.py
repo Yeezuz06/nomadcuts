@@ -45,6 +45,7 @@ import avisos
 import automatizacion
 import avisos_cola
 import web
+import plataforma
 import postulaciones
 import clientes
 import seguridad
@@ -80,7 +81,8 @@ app.jinja_env.globals['cobro_presentar'] = lambda cita: cobro.de_db(get_db(), ci
 
 @app.context_processor
 def _ctx_analitica():
-    return {'analitica_publica': config.ANALITICA_PUBLICA}
+    return {'analitica_publica': config.ANALITICA_PUBLICA, 'con_cuenta': not config.AVISOS_REALES,
+            'gtm': config.ANALITICA_PUBLICA and config.EN_PRODUCCION}
 
 
 def _titular():
@@ -113,6 +115,16 @@ def _ctx_cobro():
     return {'regla_cobro': cobro.regla_general(), 'anticipo_visto': visto}   # UX-01: una sola explicación del cobro
 app.config['MAX_CONTENT_LENGTH'] = 32 * 1024 * 1024          # 9 fotos de 3 MB y el formulario
 app.before_request(seguridad.proteger_csrf)
+
+
+@app.before_request
+def _plataforma_encendida():
+    if request.endpoint != 'static':
+        plataforma.sincronizar(get_db())
+    if config.AVISOS_REALES and (request.path == '/cuenta' or request.path.startswith('/cuenta/')):
+        abort(404)                                      # sin WhatsApp automático no hay forma segura de verificar el número
+
+
 app.context_processor(lambda: {'ux03': config.UX03_PILOTO, 'ux05': config.UX05_RECURRENCIA,
                                'postular': config.POSTULACIONES and postulaciones.activa(get_db())})
 
@@ -354,6 +366,40 @@ def enviar_email(destinatario, asunto, html):
     return _enviar_email_sync(destinatario, asunto, html)
 
 
+_AVISO_YA_ENVIADO = ('nueva_solicitud', 'aceptacion', 'correo_reserva', 'correo_reserva_sin_anticipo', 'correo_reserva_admin', 'codigo')
+
+
+def _avisar_dueno(titulo, texto):
+    """ntfy + correo a NomadCuts. Los textos de la cola no llevan nombre, teléfono ni dirección."""
+    if config.NTFY_TOPIC:
+        try:
+            requests.post('https://ntfy.sh', json={'topic': config.NTFY_TOPIC, 'title': titulo, 'message': texto, 'priority': 4,
+                                                   'click': 'https://nomadcuts.online/admin'}, timeout=8)
+        except Exception as e:
+            print(f'[ntfy] ERROR: {type(e).__name__}')
+    enviar_email(config.GMAIL_USER, titulo, _base_email(f'<p>{texto}</p><p><a href="https://nomadcuts.online/admin" style="color:#C9A84C;">Ver en el panel</a></p>'))
+
+
+def _entregar_aviso(db, a):
+    """Entrega real de un aviso de la cola. El cliente recibe correo si lo dejó; el barbero no tiene canal propio todavía,
+    así que Jesús recibe el recado para pasárselo."""
+    if a['evento'] in _AVISO_YA_ENVIADO or a['privado']:
+        return
+    if a['destinatario'] == 'administrador':
+        return _avisar_dueno('NomadCuts', a['texto'])
+    if a['destinatario'].startswith('profesional:'):
+        p = profesionales.obtener(db, int(a['destinatario'].split(':')[1]))
+        if p and p['rol'] != 'titular':
+            _avisar_dueno(f"Avísale a {p['nombre'].split()[0]} por WhatsApp", a['texto'])
+        return
+    f = db.execute('SELECT email FROM citas WHERE id=?', (a['cita_id'],)).fetchone() if a['cita_id'] else None
+    if f and f['email']:
+        enviar_email(f['email'], f"Tu cita #{a['cita_id']} — {config.NOMBRE_NEGOCIO}", _base_email(f"<p>{a['texto']}</p>"))
+
+
+avisos_cola.ENVIADOR = _entregar_aviso
+
+
 def _base_email(contenido):
     return f"""
     <div style="font-family:sans-serif;max-width:560px;margin:0 auto;background:#0A0A0A;
@@ -567,7 +613,7 @@ LIMITADOR_CLIENTE = seguridad.LimitadorIntentos(
     maximo=config.LOGIN_MAX_INTENTOS, ventana=config.LOGIN_VENTANA_SEG, bloqueo=config.LOGIN_BLOQUEO_SEG)
 RUTAS_NO_INDEXABLES = ('/admin', '/portal', '/cuenta', '/mi-cita', '/disponibilidad', '/reservar', '/offline')
 RUTAS_PRIVADAS_CLIENTE = ('/cuenta', '/mi-cita')
-PWA_VERSION = '2026-12-perfil'
+PWA_VERSION = '2026-12-plataforma'
 PWA_PRECACHE = ('/offline', '/static/css/web.css', '/static/js/web.js', '/static/js/buscar-lugar.js', '/static/js/vigencia.js', '/static/img/logo.png',
                 '/static/img/icon-192.png', '/static/img/icon-512.png', '/static/img/favicon-32.png')
 
@@ -1572,7 +1618,7 @@ def _reservar_web(f, acceso=False, gancho=None):
         if acceso:                                                          # W2: enlace limitado a esta cita
             extra['token'] = clientes.crear_acceso(db, nuevo, ahora)
         avisos.encolar_en_transaccion(db, 'nueva_solicitud', nuevo, ahora)  # W2 (con 0016): bandeja simulada
-        if avisos_cola.disponible(db) and web.activa(db):                   # H7: el correo antiguo, como borrador.
+        if avisos_cola.disponible(db) and web.activa(db) and not config.AVISOS_REALES:                   # H7: el correo antiguo, como borrador.
             # Revisión 0018: la cola simulada sustituye al envío SOLO con la web nueva encendida; con los interruptores
             # apagados se vuelve exactamente al envío anterior aunque la tabla de avisos exista (base migrada).
             evento = ('correo_reserva' if extra['exigencia']['al_reservar'] else 'correo_reserva_sin_anticipo') \
@@ -2943,6 +2989,34 @@ def contar_paso_embudo():
 
 
 # ── Administración de la web nueva ──
+
+@app.route('/admin/plataforma', methods=['GET', 'POST'])
+@admin_requerido
+def admin_plataforma():
+    """Copia, actualización de la base y encendido de la web nueva. Cada petición trabaja unos segundos."""
+    db, error, seguir = get_db(), None, False
+    if request.method == 'POST':
+        accion = request.form.get('accion')
+        try:
+            if accion == 'descargar':
+                return Response(plataforma.descargar(db), mimetype='application/gzip', headers={
+                    'Content-Disposition': f"attachment; filename=nomadcuts-copia-{ahora_panama().strftime('%Y-%m-%d-%H%M')}.json.gz",
+                    'Cache-Control': 'no-store'})
+            if accion == 'avanzar':
+                seguir = bool(plataforma.avanzar(db, ahora_panama()))
+            elif accion in ('encender', 'apagar'):
+                plataforma.encender(db, accion == 'encender')
+        except Exception as e:                          # se muestra el tipo, nunca datos; lo hecho queda y se puede repetir
+            db.rollback()
+            print(f'[plataforma] {type(e).__name__}: {e}')
+            error, seguir = f'{type(e).__name__} · {str(e)[:120]}' if isinstance(e, RuntimeError) else type(e).__name__, False
+        if not error and not seguir:
+            return redirect(url_for('admin_plataforma'))
+    resp = app.make_response(render_template('admin_plataforma.html', copia=plataforma.copia(db), faltan=plataforma.pendientes(db),
+                                             encendida=plataforma.lista(db), error=error, seguir=seguir))
+    resp.headers['Cache-Control'] = 'no-store'
+    return resp
+
 
 @app.route('/admin/web', methods=['GET', 'POST'])
 @admin_requerido

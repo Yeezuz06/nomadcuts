@@ -39,6 +39,11 @@ def tablas_integrales():
     return res
 
 
+def aplicar_una(conn, motor, nombre, ahora):
+    m = modulo(nombre)
+    return m.aplicar(conn, motor, **({'ahora': ahora} if 'ahora' in m.aplicar.__code__.co_varnames else {}))
+
+
 def aplicar_pendientes(conn, motor, hasta=None, ahora=None):
     """Aplica en orden las migraciones aún no aplicadas (hasta `hasta`, inclusive). Devuelve las aplicadas."""
     hechas = []

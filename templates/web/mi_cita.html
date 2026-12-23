@@ -8,7 +8,7 @@
   {% if aviso %}<p class="w-alerta" role="alert">{{ aviso }}{% if cambios %} <span data-cambios>Cambió: {{ cambios|join(', ') }}.</span>{% endif %}</p>{% endif %}
   <h1>Tu cita</h1>
   {% include 'web/_cita_cliente.html' %}
-  <p class="w-nota">Este enlace solo muestra esta cita. Para ver todas tus citas, <a href="/cuenta">crea tu cuenta o entra</a>.</p>
+  <p class="w-nota">Este enlace solo muestra esta cita. {% if con_cuenta %}Para ver todas tus citas, <a href="/cuenta">crea tu cuenta o entra</a>.{% else %}Guárdalo: es tu acceso a la cita.{% endif %}</p>
   <p><a class="w-btn w-btn-borde" href="https://wa.me/{{ ayuda }}" rel="noopener" target="_blank">Necesito ayuda</a></p>
 </section>
 {% endblock %}

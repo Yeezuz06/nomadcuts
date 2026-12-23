@@ -26,6 +26,7 @@
     <a href="{{ url_for('admin_seguimiento') }}" class="{{ 'cero' if not seguimiento_n }}" data-hoy="seguimiento">
       <b>{{ seguimiento_n }}</b><span>Para seguimiento</span></a>
   </nav>
+  <p><a class="btn btn-outline" href="{{ url_for('admin_plataforma') }}">Plataforma nueva →</a></p>
   {% if asig %}{# 02A · acceso compacto a asignaciones; cada contador abre la lista exacta #}
   {% include '_profesionales_estilos.html' %}
   <nav class="pr-hoy" aria-label="Asignaciones próximas" id="asignaciones">

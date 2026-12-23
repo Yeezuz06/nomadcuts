@@ -529,7 +529,7 @@ def totales(db, **filtros):
         "COALESCE(SUM(CASE WHEN p.estado = 'recibido' AND p.tipo = 'reembolso' THEN p.monto_centavos END), 0), "
         "COALESCE(SUM(CASE WHEN p.estado = 'pendiente' THEN 1 END), 0) "
         "FROM pagos p" + where, tuple(params)).fetchone()
-    registros, cobrado, reembolsos, pendientes = (int(x) for x in fila)
+    registros, cobrado, reembolsos, pendientes = (int(fila[i]) for i in range(4))    # por posición: en PostgreSQL la fila es un diccionario
     return {'registros': registros, 'cobrado': cobrado, 'reembolsos': reembolsos,
             'neto': cobrado - reembolsos, 'pendientes': pendientes}
 

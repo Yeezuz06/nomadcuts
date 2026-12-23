@@ -15,6 +15,7 @@ import hashlib
 import config
 import db as dbmod
 
+ENVIADOR = None                                         # lo registra app.py; solo actúa con config.AVISOS_REALES
 CANALES = ('bandeja', 'whatsapp_simulado', 'correo_simulado')
 
 TEXTOS = {
@@ -218,8 +219,15 @@ def entregar_simulados(db, ahora):
         except Exception:
             db.rollback()
             raise
+    reales = [dict(f) for f in db.execute("SELECT * FROM avisos WHERE estado='pendiente' ORDER BY id").fetchall()] \
+        if config.AVISOS_REALES and ENVIADOR else []
     n = db.execute("UPDATE avisos SET estado='simulado', entregado_en=? WHERE estado='pendiente'", (_txt(ahora),)).rowcount
     db.commit()
+    for a in reales:                                    # después del commit y ya marcados: como mucho una vez
+        try:
+            ENVIADOR(db, a)
+        except Exception as e:                          # un aviso fallido nunca rompe la reserva
+            print(f"[avisos] {a['evento']}: {type(e).__name__}")
     return n
 
 

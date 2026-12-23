@@ -279,13 +279,17 @@ def _piloto(db):
 def _ruta(db, origen, destino):
     """(minutos para comprobar | None, minutos con dato | None). UX-03: dentro de la misma zona vale el tiempo MEDIDO
     (diagonal de la matriz). UX-04.1: entre dos compromisos sin ese dato, revisión del trayecto: nunca se supone 0."""
+    import config
     t = traslado(db, origen, destino)
+    # Sin medir: margen fijo (si está configurado) para poder ofrecer la hora. El segundo valor sigue en None: se muestra
+    # «por confirmar» y nunca se guarda como un tiempo medido.
+    margen = (config.MARGEN_SIN_MEDIR_MIN or None) if _piloto(db) else None
     if not _piloto(db) or origen is None or origen != destino:
-        return t, t
+        return (margen if t is None else t), t
     f = db.execute('SELECT minutos FROM zona_traslados WHERE origen_id=? AND destino_id=?', (origen, destino)).fetchone()
     if f and f[0]:
         return f[0], f[0]
-    return None, None
+    return margen, None
 
 
 def _origen(db, r, pid, fecha, s, prep, previo, vs, zona_id, ahora):
