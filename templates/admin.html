@@ -4,28 +4,40 @@
 {% block content %}
 <div class="container" style="padding-top:96px;padding-bottom:80px;">
 
-  <!-- Header -->
-  <div style="display:flex;justify-content:space-between;align-items:center;
-              margin-bottom:48px;flex-wrap:wrap;gap:16px;">
+  {% include '_seguimiento_estilos.html' %}
+  <!-- Header (01D: compacto; la navegación del panel está arriba) -->
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;flex-wrap:wrap;gap:10px;">
     <div>
       <span class="tag">Panel de administración</span>
-      <h1 style="font-family:var(--font-d);font-size:36px;margin-top:8px;">Dashboard</h1>
+      <h1 style="font-family:var(--font-d);font-size:30px;margin-top:6px;">Hoy · {{ hoy }}</h1>
     </div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;">
-      <a href="{{ url_for('admin_nueva_cita') }}" class="btn btn-primary" style="font-size:12px;">
-        + Nueva cita
-      </a>
-      <a href="{{ url_for('admin_clientes') }}" class="btn btn-outline" style="font-size:12px;">
-        Clientes
-      </a>
-      <a href="{{ url_for('admin_historial') }}" class="btn btn-outline" style="font-size:12px;">
-        Historial y ganancias
-      </a>
-      <a href="{{ url_for('admin_salir') }}" class="btn btn-outline" style="font-size:12px;">
-        Cerrar sesión
-      </a>
-    </div>
+    <form method="POST" action="{{ url_for('admin_salir') }}" style="display:inline;margin:0;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn btn-outline" style="font-size:12px;">Cerrar sesión</button>
+    </form>
   </div>
+
+  <!-- ══ HOY (01D): cada número abre la lista que lo explica ══ -->
+  <nav class="sg-hoy" aria-label="Pendientes de hoy" id="hoy">
+    <a href="#ruta" class="{{ 'cero' if not citas_hoy }}" data-hoy="citas">
+      <b>{{ citas_hoy|length }}</b><span>Citas de hoy</span></a>
+    <a href="#por-cerrar" class="{{ 'cero' if not pasadas }}" data-hoy="por-cerrar">
+      <b>{{ pasadas|length }}</b><span>Por cerrar</span></a>
+    <a href="{{ url_for('admin_seguimiento') }}" class="{{ 'cero' if not seguimiento_n }}" data-hoy="seguimiento">
+      <b>{{ seguimiento_n }}</b><span>Para seguimiento</span></a>
+  </nav>
+  {% if asig %}{# 02A · acceso compacto a asignaciones; cada contador abre la lista exacta #}
+  {% include '_profesionales_estilos.html' %}
+  <nav class="pr-hoy" aria-label="Asignaciones próximas" id="asignaciones">
+    <div class="pr-tit">Próximas citas · quién atiende</div>
+    {% for k, n in [('por_asignar', 'Por asignar'), ('esperando', 'Esperando respuesta'), ('con_responsable', 'Con responsable'), ('revisar', 'Requieren revisión')] %}
+    <a href="{{ url_for('admin_asignaciones', f=k) }}" data-asig="{{ k }}"
+       class="{{ 'cero' if not asig[k] }} {{ 'alerta' if k == 'revisar' and asig[k] }}"><b>{{ asig[k] }}</b><span>{{ n }}</span></a>
+    {% endfor %}
+    {% if asig.cercanas %}<a href="{{ url_for('admin_asignaciones', f='cercanas') }}" data-asig="cercanas" class="alerta" style="grid-column:1/-1;">
+      <b>{{ asig.cercanas }}</b><span>cita(s) en los próximos días sin cobertura confirmada</span></a>{% endif %}
+  </nav>
+  {% endif %}
 
   <!-- Resumen rápido -->
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));
@@ -57,19 +69,24 @@
   {% if por_revisar %}
   <!-- ══ POR REVISAR (llegaron solas desde WhatsApp) ══ -->
   <div class="adm-block" id="por-revisar">
-    <h2 class="adm-h2">📲 Llegaron por WhatsApp · revisar</h2>
-    <p class="adm-hint">Las creó la automatización. Confirma si los datos están bien.</p>
+    <h2 class="adm-h2">📋 Solicitudes por confirmar</h2>
+    <p class="adm-hint">Sin anticipo previo (web) o creadas por la automatización de WhatsApp. Antes de que el barbero se desplace, confirma con el cliente asistencia, dirección y hora. Confirmar no registra ningún cobro.</p>
     <div class="adm-list">
       {% for c in por_revisar %}
       <div class="adm-row">
         <div class="adm-row-main">
-          <a href="{{ url_for('admin_cliente', tel=c.tel) }}" class="adm-name">{{ c.nombre }}</a>
-          <span class="adm-sub">{{ c.servicio.split('—')[0].strip() }} · {{ c.fecha }} {{ c.hora }}{% if c.direccion %} · 📍 {{ c.direccion }}{% endif %}</span>
+          <a href="{{ url_for('admin_cliente', tel=c.tel) }}" class="adm-name">{{ c.nombre }}</a> <a class="adm-sub adm-ficha" href="{{ url_for('admin_cita', cita_id=c.id) }}">Ficha y pagos →</a>
+          <span class="adm-sub">{{ c.servicio.split('—')[0].strip() }} · {{ c.fecha|fecha_legible }} {{ c.hora|hora_legible }}{% if c.direccion %} · 📍 {{ c.direccion }}{% endif %}</span>
+          {% set pv = cobro_presentar(c) %}
+          <span class="adm-sub" data-origen="{{ c.origen }}" data-caso-cobro="{{ pv.caso }}">{{ 'Web' if c.origen == 'web' else 'WhatsApp (automatización)' }} · {% if pv.caso == 'cubierto' %}servicio cubierto{% elif pv.caso == 'sin_anticipo' and not pv.por_verificar and not pv.recibido %}sin anticipo · se paga {{ '$%.2f'|format((pv.al_terminar or 0) / 100) }} al terminar{% elif pv.acuerdo_conocido %}{{ pv.titulo }}{% else %}sin acuerdo de cobro guardado{% endif %}</span>
+          {% if pv.discrepancia %}<span class="adm-sub adm-alerta" data-discrepancia-cobro>{{ pv.discrepancia }}</span>{% endif %}
           {% if c.notas %}<span class="adm-sub">“{{ c.notas }}”</span>{% endif %}
         </div>
         <div class="adm-row-actions">
-          <form method="POST" action="{{ url_for('confirmar_cita', cita_id=c.id) }}"><button class="btn btn-primary adm-btn">Confirmar</button></form>
-          <form method="POST" action="{{ url_for('rechazar_cita', cita_id=c.id) }}"><button class="btn btn-outline adm-btn">Descartar</button></form>
+          <form method="POST" action="{{ url_for('confirmar_cita', cita_id=c.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary adm-btn">Confirmar</button></form>
+          <form method="POST" action="{{ url_for('rechazar_cita', cita_id=c.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline adm-btn">Descartar</button></form>
         </div>
       </div>
       {% endfor %}
@@ -86,15 +103,17 @@
       {% for c in pasadas %}
       <div class="adm-row">
         <div class="adm-row-main">
-          <a href="{{ url_for('admin_cliente', tel=c.tel) }}" class="adm-name">{{ c.nombre }}</a>
+          <a href="{{ url_for('admin_cliente', tel=c.tel) }}" class="adm-name">{{ c.nombre }}</a> <a class="adm-sub adm-ficha" href="{{ url_for('admin_cita', cita_id=c.id) }}">Ficha y pagos →</a>
           <span class="adm-sub">{{ c.servicio.split('—')[0].strip() }} · {{ c.fecha }} {{ c.hora }}{% if c.cupon %} · 🎟 {{ c.cupon }}{% endif %}</span>
         </div>
         <div class="adm-row-actions">
           <form method="POST" action="{{ url_for('completar_cita', cita_id=c.id) }}" class="adm-inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <span class="adm-money">$<input type="number" name="precio" step="0.5" min="0" value="{{ '%g'|format(c.precio or 0) }}" aria-label="Cobrado"></span>
             <button class="btn btn-primary adm-btn">Completado</button>
           </form>
-          <form method="POST" action="{{ url_for('no_asistio_cita', cita_id=c.id) }}"><button class="btn btn-outline adm-btn">No asistió</button></form>
+          <form method="POST" action="{{ url_for('no_asistio_cita', cita_id=c.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline adm-btn">No asistió</button></form>
         </div>
       </div>
       {% endfor %}
@@ -209,31 +228,37 @@
         <!-- Fecha / Hora -->
         <div style="text-align:center;min-width:90px;">
           <div style="font-size:12px;color:var(--muted);">Fecha</div>
-          <div style="font-weight:600;font-size:14px;color:var(--gold);">{{ c.fecha }}</div>
-          <div style="font-size:13px;">{{ c.hora }}</div>
+          <div style="font-weight:600;font-size:14px;color:var(--gold);">{{ c.fecha|fecha_legible }}</div>
+          <div style="font-size:13px;">{{ c.hora|hora_legible }}</div>
         </div>
         <!-- Cita ID -->
         <div style="text-align:center;">
           <div style="font-size:11px;color:var(--muted);">Cita</div>
           <div style="font-size:13px;color:var(--gold);font-weight:700;">#{{ c.id }}</div>
         </div>
-        <!-- Acciones -->
-        <div style="display:flex;gap:8px;flex-shrink:0;">
-          <form method="POST"
-                action="{{ url_for('confirmar_cita', cita_id=c.id) }}"
+        <!-- Acciones · UX-01: apiladas, cobro y confirmación separados; el rechazo aparte -->
+        <div class="adm-acciones-pago" data-acciones-pago>
+          {% set pv = cobro_presentar(c) %}
+          <p class="adm-hint" style="margin:0;" data-cobro-panel="{{ pv.caso }}"><strong>{{ pv.titulo }}</strong></p>
+          {% if pv.discrepancia %}<p class="adm-hint adm-alerta" style="margin:0;" data-discrepancia-cobro>{{ pv.discrepancia }}</p>{% endif %}
+          {% if pv.instrucciones %}
+          <p class="adm-hint" style="margin:0;">Verifica el movimiento antes de registrar el anticipo.</p>
+          <a class="btn btn-primary adm-accion" href="{{ url_for('admin_cita', cita_id=c.id, tipo='deposito', metodo='yappy') }}#registrar-pago">
+            Registrar depósito Yappy
+          </a>
+          {% else %}
+          <a class="btn btn-outline adm-accion" href="{{ url_for('admin_cita', cita_id=c.id) }}#pagos">Revisar pagos de la cita</a>
+          {% endif %}
+          <form method="POST" action="{{ url_for('confirmar_cita', cita_id=c.id) }}"
                 onsubmit="return confirm('¿Confirmar cita de {{ c.nombre }}?\nSe enviará email de confirmación.')">
-            <button type="submit" class="btn btn-primary"
-                    style="padding:9px 16px;font-size:12px;gap:6px;">
-              ✓ Confirmar
-            </button>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-outline adm-accion">✓ Confirmar cita</button>
           </form>
-          <form method="POST"
-                action="{{ url_for('rechazar_cita', cita_id=c.id) }}"
+          <p class="adm-hint" style="margin:0;">Registrar un pago y confirmar una cita son acciones separadas.</p>
+          <form method="POST" action="{{ url_for('rechazar_cita', cita_id=c.id) }}" class="adm-rechazo"
                 onsubmit="return confirm('¿Rechazar cita de {{ c.nombre }}?')">
-            <button type="submit" class="btn btn-dark"
-                    style="padding:9px 16px;font-size:12px;">
-              ✕ Rechazar
-            </button>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-dark adm-accion">✕ Rechazar solicitud</button>
           </form>
         </div>
       </div>
@@ -311,6 +336,7 @@
     </p>
 
     <form method="POST" action="{{ url_for('guardar_horario') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div style="border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;
                   margin-bottom:20px;">
 
@@ -327,7 +353,7 @@
 
         {% for dia in dias %}
         {% set h = horario.get(dia) %}
-        <div style="display:grid;grid-template-columns:160px 80px 1fr 1fr;
+        <div class="adm-dia-fila" style="display:grid;grid-template-columns:160px 80px 1fr 1fr;
                     padding:16px 24px;border-top:1px solid var(--border);
                     background:var(--bg-2);align-items:center;gap:12px;">
 
@@ -413,8 +439,19 @@
         <div style="color:var(--muted);font-size:12px;white-space:nowrap;">
           {{ r.creado_en[:10] if r.creado_en else '' }}
         </div>
+        {% if not r.aprobada %}
+        <form action="{{ url_for('aprobar_resena', resena_id=r.id) }}" method="POST">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-outline" style="font-size:11px;padding:7px 14px;">
+            Aprobar
+          </button>
+        </form>
+        {% else %}
+        <span style="color:var(--gold);font-size:11px;white-space:nowrap;">Publicada</span>
+        {% endif %}
         <form action="{{ url_for('borrar_resena', resena_id=r.id) }}" method="POST"
               onsubmit="return confirm('¿Borrar esta reseña?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button class="btn btn-outline" style="font-size:11px;padding:7px 14px;
                   border-color:#3A1A1A;color:#E05252;">
             Borrar

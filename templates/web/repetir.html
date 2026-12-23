@@ -1,0 +1,71 @@
+{% extends "web/base_web.html" %}
+{% set privada = true %}
+{% block title %}Repetir mi corte — NomadCuts{% endblock %}
+{% macro err(k) %}{% if errores.get(k) %}<span class="w-error" id="e-{{ k }}" role="alert">{{ errores[k] }}</span>{% endif %}{% endmacro %}
+{% block content %}
+{% set cb = est.cobro %}
+<section class="w-sec w-reserva-sec" data-resumen-repetir>
+  <p class="w-migas"><a href="/cuenta#repetir">← Volver a mi cuenta</a></p>
+  <h1>Revisa y solicita</h1>
+  {% if errores.cambio %}<p class="w-alerta" role="alert" data-condiciones-cambiaron>{{ errores.cambio }}</p>{% endif %}
+  {% if errores.sector %}<p class="w-alerta" role="alert" data-sector-cerrado>{{ errores.sector }} Tus datos siguen aquí.</p>{% endif %}
+  {% if errores.estilo %}<p class="w-alerta" role="alert">{{ errores.estilo }}</p>{% endif %}
+  {% if ido %}<p class="w-alerta" role="alert" data-ausente>La persona que elegiste no está disponible ahora. Elige a otra o la primera opción disponible.</p>{% endif %}
+  {% if errores.franja and libre %}<p class="w-alerta" role="alert">{{ errores.franja }}</p>{% endif %}
+  <form method="POST" class="w-reserva" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="total_aceptado" value="{{ est.total_final }}"><input type="hidden" name="anticipo_aceptado" value="{{ cb.al_reservar if cb else '' }}">
+    <input type="hidden" name="propuesta" value="{{ est.propuesta }}">{% set otra = horas and not libre and not errores.sector %}<input type="hidden" name="fecha" value="{{ horas.fecha if otra else sel.fecha }}">
+    <aside class="w-tarjeta w-reserva-resumen" aria-labelledby="t-resumen">
+      <h2 id="t-resumen">Resumen</h2>
+      <dl class="w-dl">
+        <dt>Servicio</dt><dd>{{ sel.servicio.split(' — ')[0] }} · {{ duracion[sel.servicio] }} min aprox.</dd>
+        <dt>Fecha y hora</dt>{% set ocupada = not libre and not errores.sector %}<dd{{ ' data-ya-no-disponible' if ocupada }}>{% if ocupada %}<s class="w-no-disponible">{{ sel.fecha|fecha_legible }} · {{ sel.hora|hora_legible }}</s> <span class="w-marca-no">Ya no disponible</span>{% else %}{{ sel.fecha|fecha_legible }} · <span class="nc-hora">{{ sel.hora|hora_legible }}</span>{% endif %}</dd>
+        <dt>Sector</dt><dd>{{ sel.sector_txt or 'Por elegir' }}</dd>
+        <dt>Profesional</dt><dd data-estado-profesional>{{ perfil.nombre if perfil else 'Primera opción disponible: te diremos quién es y tú decides' }}</dd>
+      </dl>
+      <table class="w-desglose" aria-label="Desglose de precio">
+        <tr><th scope="row">Servicio</th><td>{{ est.f(est.servicio) }}</td></tr>
+        {% if est.recargo %}<tr><th scope="row">Traslado (zona)</th><td>{{ est.f(est.recargo) }}</td></tr>{% endif %}
+        {% if est.cupon and est.cupon.ok %}<tr data-cupon="ok"><th scope="row">Cupón {{ est.cupon.codigo }}</th><td>−{{ est.f(est.total - est.cupon.total) }}</td></tr>
+        {% elif est.cupon %}<tr data-cupon="no"><th scope="row">Cupón {{ est.cupon.codigo }}</th><td>No aplica: {{ est.cupon.motivo }}</td></tr>{% endif %}
+        <tr class="w-total"><th scope="row">Total</th><td data-total>{{ est.f(est.total_final) }}</td></tr>
+      </table>
+      {% if cb %}<div class="w-cobro" data-modo-pago="{{ cb.modo }}">
+        <div class="w-cobro-fila"><span>Hoy</span><strong class="w-cobro-hoy" data-anticipo="{{ cb.al_reservar }}">{{ '$0' if not cb.al_reservar else est.f(cb.al_reservar) }}</strong></div>
+        <div class="w-cobro-fila"><span>Al terminar</span><strong data-al-terminar="{{ cb.al_terminar }}">{{ est.f(cb.al_terminar) }}</strong></div>
+      </div>{% endif %}
+    </aside>
+    <div class="w-tarjeta w-form w-reserva-form">
+      {% if libre and not errores.sector %}
+      <input type="hidden" name="hora" value="{{ sel.hora }}">
+      {% elif horas %}
+      <div class="w-alerta" role="alert" data-hora-ocupada><p><strong>El {{ sel.fecha|fecha_legible }} a las {{ sel.hora|hora_legible }} ya no está disponible.</strong> {{ perfil.nombre ~ ' puede en otro momento' if perfil else 'Hay otro momento' }}:</p>
+        <fieldset class="w-opciones"><legend class="w-dim">Elige una hora</legend>{% for h in horas.horas %}<label><input type="radio" name="hora" value="{{ h }}" {{ 'checked' if loop.first }}><span data-alternativa>{{ horas.fecha|fecha_legible }} · {{ h|hora_legible }}</span></label>{% endfor %}</fieldset>
+        <button class="w-btn w-btn-oro" name="revisar" value="1">Revisar esta hora</button></div>
+      {% elif not errores.sector %}<p class="w-alerta" role="alert" data-hora-ocupada>No hay otra hora próxima con esas condiciones. Cambia de persona o de sector, o <a href="/#disponibilidad">busca otra fecha</a>.</p>{% endif %}
+      <details class="w-detalle" data-cambiar {{ 'open' if errores.sector or ido or (not libre and not horas) }}><summary>Cambiar sector, profesional o cupón</summary>
+        <label for="rp-sector">Sector</label>
+        <select id="rp-sector" name="sector">{% if not sel.sector %}<option value="">Elige tu sector</option>{% endif %}{% for s in sectores_abiertos %}<option value="{{ s.id }}" {{ 'selected' if s.id|string == sel.sector }}>{{ s.etiqueta }}</option>{% endfor %}</select>
+        <label for="rp-prof">Profesional</label>
+        <select id="rp-prof" name="profesional">{% if perfil and perfil.slug not in opciones|map(attribute='slug')|list %}<option value="{{ perfil.slug }}" selected>{{ perfil.nombre }}</option>{% endif %}{% for o in opciones %}<option value="{{ o.slug }}" {{ 'selected' if o.slug == sel.profesional }}>{{ o.nombre }}</option>{% endfor %}<option value="" {{ 'selected' if not sel.profesional }}>Primera opción disponible</option></select>
+        <label for="rp-cupon">Cupón (opcional)</label><input id="rp-cupon" name="cupon" value="{{ form.get('cupon', '') }}" autocomplete="off">
+        <button class="w-btn w-btn-borde" name="revisar" value="1" data-revisar>Actualizar resumen</button>
+      </details>
+      {% if not form.get('nombre') or errores.nombre %}<label for="rp-nombre">Nombre</label><input id="rp-nombre" name="nombre" autocomplete="name" value="{{ form.get('nombre', '') }}" aria-describedby="e-nombre" required>{{ err('nombre') }}
+      {% else %}<input type="hidden" name="nombre" value="{{ form.get('nombre') }}">{% endif %}
+      <label for="rp-dir">Dirección</label>
+      <textarea id="rp-dir" name="direccion" rows="2" autocomplete="street-address" aria-describedby="e-direccion d-dir" required>{{ form.get('direccion', '') }}</textarea>
+      <input type="hidden" name="direccion_ref" value="{{ dir_ref }}">
+      {% if otro_sector %}<span class="w-nota" role="status" data-otro-sector>Cambiaste de sector y quitamos la dirección anterior. {{ 'Esta es la que guardaste para ' ~ sel.sector_txt ~ '; confírmala.' if form.get('direccion') else 'Escribe la de ' ~ (sel.sector_txt or 'tu sector') ~ '.' }}</span>{% endif %}
+      <span class="w-nota" id="d-dir">{{ 'La que guardaste para este sector. Corrígela si hace falta.' if conocida and form.get('direccion') == conocida else 'NomadCuts la usa para atender esta cita y queda en su registro.' }}</span>{{ err('direccion') }}
+      {% if cta %}{% include 'web/_extras_cuenta.html' %}{% endif %}
+      {% if libre and cb and not errores.sector %}
+      <p class="w-nota" id="d-acepta" data-acepta>Al solicitar aceptas este resumen y confirmas que habrá una silla, buena luz, un tomacorriente y acceso para el profesional.</p>
+      <button class="w-btn w-btn-oro w-btn-full" aria-describedby="d-acepta" data-solicitar>{{ 'Solicitar con ' ~ perfil.nombre if perfil else 'Solicitar cita' }}</button>
+      <p class="w-nota">{{ perfil.nombre ~ ' recibirá tu solicitud. ' if perfil }}La cita queda en firme cuando NomadCuts la confirme.</p>
+      {% endif %}
+    </div>
+  </form>
+</section>
+{% endblock %}

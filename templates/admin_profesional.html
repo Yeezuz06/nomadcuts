@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}{{ p.nombre }} — Profesionales — Admin NomadCuts{% endblock %}
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab">
+    <div>
+      <span class="tag">Profesional · {{ P.ROLES[p.rol] }}</span>
+      <h1>{{ p.nombre }}</h1>
+      <div class="sg-datos">
+        <span class="adm-badge {{ 'red' if p.estado != 'habilitado' else 'gold' }}" data-estado="{{ p.estado }}">{{ P.ESTADOS[p.estado] }}</span>
+        {% if p.especialidad %}<span>{{ p.especialidad }}</span>{% endif %}
+      </div>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('admin_profesionales') }}">← Profesionales</a>
+  </div>
+
+  {% if aviso %}<div class="adm-err" role="alert">{{ aviso }}</div>{% endif %}
+  {% if ok %}<div class="sg-aviso ok" role="status">Cambios guardados.</div>{% endif %}
+
+  {% if afectadas %}
+  <div class="sg-aviso" role="note" data-afectadas="{{ afectadas|length }}"><b>{{ afectadas|length }} cita(s) futura(s) o
+    propuesta(s) requieren revisión</b> por el estado de este perfil. No se cancelaron ni se cambió su responsable:
+    <a href="{{ url_for('admin_asignaciones', f='revisar', profesional=p.id) }}">revisarlas →</a></div>
+  {% endif %}
+
+  <section class="sg-sec">
+    <h2>Datos</h2>
+    <div class="sg-datos" style="margin-bottom:12px;">
+      <span>Servicios: <b>{{ p.servicios_l|join(', ') }}</b></span>
+      <span>Zonas declaradas: <b>{{ p.zonas or '—' }}</b></span>
+      {% if p.contacto %}<span>Contacto interno: {{ p.contacto }}</span>{% endif %}
+    </div>
+    <p class="adm-hint">Las zonas son declaradas: antes de registrar una aceptación revisa la zona de la cita y el tiempo
+      de traslado. Una dirección no garantiza cobertura.</p>
+    <details>
+      <summary style="cursor:pointer;">Editar</summary>
+      <form method="POST" action="{{ url_for('admin_profesional_accion', pid=p.id, accion='editar') }}" class="adm-form" style="margin-top:12px;">
+        {{ csrf() }}<input type="hidden" name="version" value="{{ p.version }}">
+        <div class="adm-field"><label for="e-nombre">Nombre</label><input id="e-nombre" name="nombre" value="{{ p.nombre }}" required maxlength="80"></div>
+        <div class="adm-field"><label for="e-esp">Especialidad</label><input id="e-esp" name="especialidad" value="{{ p.especialidad }}" maxlength="80"></div>
+        <div class="adm-field"><label>Servicios habilitados</label>
+          <div class="pr-chk">{% for s in P.CATALOGO %}<label><input type="checkbox" name="servicios" value="{{ s }}" {{ 'checked' if s in p.servicios_l }}> {{ s }}</label>{% endfor %}</div></div>
+        <div class="adm-field"><label for="e-zonas">Zonas declaradas</label><input id="e-zonas" name="zonas" value="{{ p.zonas }}" maxlength="200"></div>
+        <div class="adm-field"><label for="e-cont">Contacto interno (opcional)</label><input id="e-cont" name="contacto" value="{{ p.contacto }}" maxlength="120"></div>
+        <div><button class="btn btn-outline">Guardar cambios</button></div>
+      </form>
+    </details>
+  </section>
+
+  {% if p.rol == 'invitado' %}
+  <section class="sg-sec" id="revision">
+    <h2>Revisión antes de habilitar</h2>
+    {% if rev %}
+    <p class="sg-nota" data-revision="{{ 'completa' if P.revision_completa(rev) else 'incompleta' }}">Última revisión:
+      {{ rev.revisado_en[:16]|replace('T', ' ') }} por {{ rev.revisado_por }} ·
+      Trabajo de muestra {{ '✓' if rev.muestra else '✗' }} · Herramientas e higiene {{ '✓' if rev.higiene else '✗' }} ·
+      Acuerdo de puntualidad {{ '✓' if rev.puntualidad else '✗' }}{% if rev.notas %} · {{ rev.notas }}{% endif %}</p>
+    {% else %}<p class="sg-nota">Sin revisión registrada.</p>{% endif %}
+    <form method="POST" action="{{ url_for('admin_profesional_accion', pid=p.id, accion='revision') }}" class="adm-form" style="margin-top:10px;">
+      {{ csrf() }}
+      <div class="pr-chk">
+        <label><input type="checkbox" name="muestra" value="1"> Revisé un trabajo de muestra</label>
+        <label><input type="checkbox" name="higiene" value="1"> Herramientas e higiene adecuadas</label>
+        <label><input type="checkbox" name="puntualidad" value="1"> Acordamos puntualidad</label>
+      </div>
+      <div class="adm-field"><label for="r-notas">Notas internas (sin fotos ni documentos)</label><input id="r-notas" name="notas" maxlength="500"></div>
+      <div><button class="btn btn-outline">Registrar revisión</button></div>
+    </form>
+  </section>
+  {% endif %}
+
+  <section class="sg-sec">
+    <h2>Estado</h2>
+    <div class="sg-botones">
+      {% if p.estado != 'habilitado' %}
+      <form method="POST" action="{{ url_for('admin_profesional_accion', pid=p.id, accion='estado') }}" style="margin:0;">
+        {{ csrf() }}<input type="hidden" name="version" value="{{ p.version }}"><input type="hidden" name="nuevo" value="habilitado">
+        <button class="btn btn-primary">Habilitar</button></form>
+      {% endif %}
+      {% if p.estado != 'pausado' %}
+      <form method="POST" action="{{ url_for('admin_profesional_accion', pid=p.id, accion='estado') }}" class="sg-botones" style="margin:0;">
+        {{ csrf() }}<input type="hidden" name="version" value="{{ p.version }}"><input type="hidden" name="nuevo" value="pausado">
+        <input type="text" name="motivo" placeholder="Motivo de la pausa" required maxlength="200" aria-label="Motivo de la pausa"
+               style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:10px 12px;">
+        <button class="btn btn-outline">Pausar</button></form>
+      {% endif %}
+    </div>
+    <p class="sg-nota" style="margin-top:8px;">Pausar conserva el historial. No cancela citas ni cambia responsables:
+      las afectadas se señalan para revisión.</p>
+  </section>
+
+  {% if portal_activo %}
+  <section class="sg-sec" id="portal" data-cuenta="{{ cuenta.estado if cuenta else 'sin_cuenta' }}">
+    <h2>Acceso al portal</h2>
+    {% if enlace_invitacion %}
+    <div class="sg-aviso" role="status" data-invitacion>
+      <b>Enlace de invitación (se muestra una sola vez, caduca en {{ PO_HORAS|default(72) }} h).</b> Cópialo y envíalo tú por un canal privado;
+      NomadCuts no lo envía ni lo guarda en claro.
+      <div class="pr-texto" style="margin-top:8px;word-break:break-all;" id="enlace-invitacion">{{ enlace_invitacion }}</div>
+    </div>
+    {% endif %}
+    {% if not cuenta %}
+    <form method="POST" action="{{ url_for('admin_profesional_portal', pid=p.id, accion='crear') }}" class="adm-form">
+      {{ csrf() }}
+      <div class="adm-field"><label for="po-usuario">Usuario del portal</label>
+        <input id="po-usuario" name="usuario" required minlength="3" maxlength="40" pattern="[A-Za-z0-9._\-]+" autocapitalize="none"></div>
+      <div><button class="btn btn-primary adm-btn">Crear cuenta e invitación</button></div>
+    </form>
+    <p class="sg-nota">Una cuenta por perfil, por invitación de un solo uso. Sin registro público.</p>
+    {% else %}
+    <p>Usuario <b>{{ cuenta.usuario }}</b> · estado <b data-estado-cuenta>{{ {'invitada': 'Invitación pendiente', 'activa': 'Activa', 'revocada': 'Acceso revocado'}[cuenta.estado] }}</b></p>
+    <div class="sg-botones">
+      <form method="POST" action="{{ url_for('admin_profesional_portal', pid=p.id, accion='invitar') }}" style="margin:0;">{{ csrf() }}
+        <button class="btn btn-outline adm-btn">{{ 'Nueva invitación' if cuenta.estado != 'activa' else 'Invitación para cambiar la contraseña' }}</button></form>
+      {% if cuenta.estado != 'revocada' %}
+      <form method="POST" action="{{ url_for('admin_profesional_portal', pid=p.id, accion='revocar') }}" style="margin:0;">{{ csrf() }}
+        <button class="btn btn-outline adm-btn">Revocar acceso</button></form>{% endif %}
+    </div>
+    <p class="sg-nota">Revocar cierra sus sesiones abiertas al instante. Una pausa del perfil le impide responder o aceptar trabajos.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <section class="sg-sec">
+    <h2>Historial</h2>
+    {% if hist %}<ul class="sg-hist">{% for e in hist %}
+      <li><b data-accion="{{ e.accion }}">{{ P.etiqueta_evento(e) }}</b> · {{ e.creado_en[:16]|replace('T', ' ') }} · {{ e.usuario }}
+        {% if e.cita_id %} · <a href="{{ url_for('admin_cita', cita_id=e.cita_id) }}">cita #{{ e.cita_id }}</a>{% endif %}
+        {% if e.motivo %} · {{ P.MOTIVOS_RECHAZO.get(e.motivo, e.motivo) }}{% endif %}{% if e.detalle %} · {{ e.detalle }}{% endif %}</li>
+    {% endfor %}</ul>{% else %}<p class="sg-nota">Sin movimientos.</p>{% endif %}
+  </section>
+  {% include '_disponibilidad.html' %}
+  {% if calidad is not false %}
+  <section class="sg-sec" id="calidad" aria-labelledby="t-cal">
+    <h2 id="t-cal">Evaluación de calidad</h2>
+    {% if ok == 'calidad' %}<p class="sg-nota" role="status">Evaluación registrada.</p>{% endif %}
+    {% if calidad %}{% set e = calidad.evaluacion %}
+    <p data-calidad="{{ e.resultado }}" data-vigente="{{ 1 if calidad.vigente else 0 }}">{{ OP.RESULTADOS[e.resultado] }} · vigente hasta {{ e.vigente_hasta }}{% if not calidad.vigente %} (<b>vencida o en pausa</b>){% endif %} · revisó {{ e.revisor }}<br>
+      Herramientas {{ '✓' if e.herramientas else '✗' }} · Higiene {{ '✓' if e.higiene else '✗' }} · Presentación {{ '✓' if e.presentacion else '✗' }} · Puntualidad {{ '✓' if e.puntualidad else '✗' }}<br>
+      Servicios habilitados: {{ e.servicios or '—' }} · Evidencia: {{ e.evidencia }}</p>
+    {% else %}<p class="sg-nota">Sin evaluación registrada.</p>{% endif %}
+    <form method="POST" action="{{ url_for('admin_calidad', pid=p.id) }}" class="sg-form" data-form-calidad>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="version" value="{{ p.version }}">
+      {% for k, v in (('herramientas', 'Herramientas'), ('higiene', 'Higiene'), ('presentacion', 'Presentación'), ('puntualidad', 'Puntualidad')) %}
+      <label><input type="checkbox" name="{{ k }}" value="1"> {{ v }}</label>{% endfor %}
+      <fieldset><legend>Servicios habilitados</legend>{% for s in P.CATALOGO %}<label><input type="checkbox" name="servicios" value="{{ s }}"> {{ s }}</label>{% endfor %}</fieldset>
+      <label>Evidencia revisada <input name="evidencia" required maxlength="300"></label>
+      <label>Resultado <select name="resultado">{% for k, v in OP.RESULTADOS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label>Vigente hasta <input type="date" name="vigente_hasta" required></label>
+      <label>Notas <input name="notas" maxlength="500"></label>
+      <button class="btn btn-outline">Guardar evaluación</button>
+      <p class="sg-nota">«Pausar» deja de enviarle propuestas nuevas; no cancela sus citas (se marcan para revisión).</p>
+    </form>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

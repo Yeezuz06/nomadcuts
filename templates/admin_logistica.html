@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Zonas y traslados — Admin NomadCuts{% endblock %}
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab">
+    <div><span class="tag">Operación</span><h1>Zonas, traslados y servicios</h1>
+      <p class="sg-nota">Valores de demostración configurables. Ningún mapa de pago: la matriz se llena a mano y es direccional
+        (Norte → Centro puede tardar distinto que Centro → Norte). Sin dato = revisión manual.</p></div>
+    <a class="btn btn-outline" href="{{ url_for('admin_profesionales') }}">← Profesionales</a>
+  </div>
+  {% if not disponible %}
+  <div class="sg-aviso" role="note">La logística necesita la migración 0011. Sin ella, la agenda sigue funcionando como siempre.</div>
+  {% else %}
+  {% if error %}<div class="adm-err" role="alert">{{ error }}</div>{% endif %}
+  {% if ok %}<div class="sg-aviso ok" role="status">Cambios guardados.</div>{% endif %}
+
+  {% if modo.base %}
+  <section class="sg-sec" id="modo"><h2>Agenda</h2>
+    <p data-modo-base="{{ modo.base }}" data-modo-efectivo="{{ modo.efectivo }}">
+      {% if modo.efectivo == 'multiple' %}<b>Varias agendas</b>: la misma hora puede reservarse para personas distintas; una persona nunca tiene dos citas que se crucen.
+      {% else %}<b>Una sola agenda</b> (la de siempre): dos citas no pueden cruzarse.{% endif %}
+      {% if modo.base == 'multiple' and not modo.config %}<br><span class="sg-nota">La base está en varias agendas pero AGENDA_MULTIPLE está apagado: se valida como una sola agenda (más estricto).</span>{% endif %}</p>
+    <form method="POST" class="sg-botones">{{ csrf() }}<input type="hidden" name="accion" value="modo">
+      {% if modo.base == 'global' %}<input type="hidden" name="modo" value="multiple"><button class="btn btn-outline adm-btn" {{ '' if modo.config else 'disabled' }}>Activar varias agendas</button>
+        {% if not modo.config %}<span class="sg-nota">Requiere AGENDA_MULTIPLE=1.</span>{% endif %}
+      {% else %}<input type="hidden" name="modo" value="global"><button class="btn btn-outline adm-btn">Volver a una sola agenda</button>
+        <span class="sg-nota">Se niega si hay citas activas a la misma hora.</span>{% endif %}
+    </form>
+  </section>{% endif %}
+
+  <section class="sg-sec" id="zonas"><h2>Zonas</h2>
+    <div class="sg-scroll" style="overflow-x:auto;"><table class="sg-tabla"><thead><tr><th>Clave</th><th>Nombre</th><th>Recargo</th><th>Activa</th><th></th></tr></thead><tbody>
+    {% for z in zonas %}
+      <tr data-zona="{{ z.clave }}">{% set fid = 'fz' ~ z.id %}
+        <td><form id="{{ fid }}" method="POST">{{ csrf() }}<input type="hidden" name="accion" value="zona"><input type="hidden" name="zona_id" value="{{ z.id }}"></form><code>{{ z.clave }}</code></td>
+        <td><input form="{{ fid }}" name="nombre" value="{{ z.nombre }}" aria-label="Nombre de {{ z.clave }}" maxlength="60"></td>
+        <td>$ <input form="{{ fid }}" name="recargo" value="{{ '%.2f'|format(z.recargo_centavos / 100) }}" size="6" aria-label="Recargo de {{ z.clave }}" inputmode="decimal"></td>
+        <td><select form="{{ fid }}" name="activa" aria-label="Activa {{ z.clave }}"><option value="1" {{ 'selected' if z.activa }}>Sí</option><option value="0" {{ 'selected' if not z.activa }}>No</option></select></td>
+        <td><button form="{{ fid }}" class="btn btn-outline adm-btn">Guardar</button></td></tr>
+    {% endfor %}
+      <tr>{% set fid = 'fz-nueva' %}
+        <td><form id="{{ fid }}" method="POST">{{ csrf() }}<input type="hidden" name="accion" value="zona"></form><input form="{{ fid }}" name="clave" placeholder="centro" aria-label="Clave nueva" maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,39}" required></td>
+        <td><input form="{{ fid }}" name="nombre" placeholder="Centro" aria-label="Nombre nuevo" maxlength="60" required></td>
+        <td>$ <input form="{{ fid }}" name="recargo" value="0" size="6" aria-label="Recargo nuevo" inputmode="decimal"></td><td></td>
+        <td><button form="{{ fid }}" class="btn btn-primary adm-btn">Añadir zona</button></td></tr>
+    </tbody></table></div>
+    <p class="sg-nota">La clave no cambia nunca (las citas y la cobertura la referencian). Desactivar una zona no borra nada.</p>
+  </section>
+
+  {% if zonas|length > 1 %}
+  <section class="sg-sec" id="traslados"><h2>Minutos de traslado (fila = desde, columna = hacia)</h2>
+    <form method="POST">{{ csrf() }}<input type="hidden" name="accion" value="traslados">
+    <div style="overflow-x:auto;"><div class="sg-scroll" style="overflow-x:auto;"><table class="sg-tabla"><thead><tr><th>Desde \ Hacia</th>{% for d in zonas %}<th>{{ d.nombre }}</th>{% endfor %}</tr></thead><tbody>
+    {% for o in zonas %}<tr><th>{{ o.nombre }}</th>{% for d in zonas %}<td>{% if o.id == d.id and not piloto_ux03 %}0{% else %}
+      <input name="t_{{ o.id }}_{{ d.id }}" value="{{ matriz.get((o.id, d.id), '') }}" size="4" inputmode="numeric" aria-label="Minutos de {{ o.nombre }} a {{ d.nombre }}" placeholder="—">{% endif %}</td>{% endfor %}</tr>{% endfor %}
+    </tbody></table></div></div>
+    {% if piloto_ux03 %}<p class="sg-nota">La diagonal es el tiempo medido entre dos puntos de la misma zona. Vacía = sin dato; nunca se toma como 0.</p>{% endif %}
+    <button class="btn btn-primary adm-btn" style="margin-top:8px;">Guardar traslados</button></form>
+  </section>{% endif %}
+
+  {% if piloto_ux03 %}
+  <section class="sg-sec" id="sectores"><h2>Sectores que ve el cliente</h2>
+    <p class="sg-nota">Cada barrio, sector o corregimiento revisado apunta a una zona. Si dos se llaman igual, ambos necesitan una referencia. Cargar el catálogo no abre nada: abre cada sector cuando alguien lo cubra.</p>
+    {% macro campos(s) %}<input name="nombre" value="{{ s.nombre if s else '' }}" placeholder="Nombre" aria-label="Nombre del sector" maxlength="60" required>
+      <select name="tipo" aria-label="Tipo">{% for k, n in TIPOS.items() %}<option value="{{ k }}" {{ 'selected' if s and s.tipo == k }}>{{ n }}</option>{% endfor %}</select>
+      <input name="referencia" value="{{ s.referencia if s else '' }}" placeholder="Referencia (si se repite)" aria-label="Referencia" maxlength="60">
+      <select name="zona_id" aria-label="Zona" required><option value="">Zona…</option>{% for z in zonas if z.activa %}<option value="{{ z.id }}" {{ 'selected' if s and s.zona_id == z.id }}>{{ z.nombre }}</option>{% endfor %}</select>{% endmacro %}
+    {% for s in sectores %}<form method="POST" class="sg-botones" style="margin-bottom:8px;" data-sector-admin="{{ s.id }}">{{ csrf() }}<input type="hidden" name="accion" value="sector"><input type="hidden" name="sector_id" value="{{ s.id }}">{{ campos(s) }}
+      <select name="activo" aria-label="Estado de {{ s.nombre }}"><option value="1">Abierto</option><option value="0" {{ 'selected' if not s.activo }}>Cerrado</option></select><button class="btn btn-outline adm-btn">Guardar</button><span class="sg-nota" data-estado-sector="{{ 'abierto' if s.abierto else 'cerrado' }}">{{ 'Abierto al piloto' if s.abierto else 'Conocido, cerrado' }} · {{ s.cubren ~ ' persona(s) lo cubren' if s.cubren else 'nadie lo cubre' }}</span></form>{% endfor %}
+    <form method="POST" class="sg-botones">{{ csrf() }}<input type="hidden" name="accion" value="sector">{{ campos(none) }}<button class="btn btn-primary adm-btn">Añadir sector</button></form>
+  </section>{% endif %}
+
+  <section class="sg-sec" id="servicios"><h2>Duración por servicio</h2>
+    <p class="sg-nota">Se copia en cada cita NUEVA al reservarla (las existentes conservan la suya). Sin cambios: 60 minutos.</p>
+    <div class="sg-scroll" style="overflow-x:auto;"><table class="sg-tabla"><thead><tr><th>Servicio</th><th>Duración</th><th>Preparación</th><th>Limpieza</th><th></th></tr></thead><tbody>
+    {% for s, t in servicios.items() %}<tr data-servicio="{{ s }}">{% set fid = 'fs' ~ loop.index %}
+      <td><form id="{{ fid }}" method="POST">{{ csrf() }}<input type="hidden" name="accion" value="servicio"><input type="hidden" name="servicio" value="{{ s }}"></form>{{ s }}</td><td><input form="{{ fid }}" name="duracion" value="{{ t[0] }}" size="4" inputmode="numeric" aria-label="Duración de {{ s }}"> min</td>
+      <td><input form="{{ fid }}" name="preparacion" value="{{ t[1] }}" size="4" inputmode="numeric" aria-label="Preparación de {{ s }}"> min</td>
+      <td><input form="{{ fid }}" name="limpieza" value="{{ t[2] }}" size="4" inputmode="numeric" aria-label="Limpieza de {{ s }}"> min</td>
+      <td><button form="{{ fid }}" class="btn btn-outline adm-btn">Guardar</button></td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+
+  {% if alias %}
+  <section class="sg-sec" id="alias"><h2>Zonas escritas a mano sin revisar</h2>
+    <p class="sg-nota">Vienen de perfiles y propuestas anteriores. No se convierten solas: elige su zona o deja «Revisión manual».</p>
+    {% for t in alias %}<form method="POST" class="sg-botones" data-alias="{{ t }}">{{ csrf() }}<input type="hidden" name="accion" value="alias"><input type="hidden" name="texto" value="{{ t }}">
+      <span>«{{ t }}»</span><select name="zona_id" aria-label="Zona para {{ t }}"><option value="">Revisión manual (sin equivalencia)</option>{% for z in zonas %}<option value="{{ z.id }}">{{ z.nombre }}</option>{% endfor %}</select>
+      <button class="btn btn-outline adm-btn">Guardar</button></form>{% endfor %}
+  </section>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

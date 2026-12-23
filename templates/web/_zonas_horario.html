@@ -1,0 +1,8 @@
+{#- Zonas y horario del barbero: lo usan el alta y «Mi perfil». -#}
+<div role="group" aria-labelledby="t-zonas"><p id="t-zonas" class="w-dim">¿En qué zonas puedes atender?</p>
+{% for z in zonas_perfil %}<label class="w-casilla"><input type="checkbox" name="zonas" value="{{ z.id }}" {{ 'checked' if z.id in zonas_mias }}><span>{{ z.nombre }}{% if z.sectores %}<small class="w-nota">{{ z.sectores|map(attribute='nombre')|join(', ') }}</small>{% endif %}</span></label>{% endfor %}</div>{{ err('zonas') }}
+<div role="group" aria-labelledby="t-dias"><p id="t-dias" class="w-dim">¿Qué días trabajas?</p>
+<div class="w-dias-mios">{% for d in nombres_dias %}<label><input type="checkbox" name="dias" value="{{ loop.index0 }}" {{ 'checked' if loop.index0 in dias_mios }}><span>{{ d }}</span></label>{% endfor %}</div></div>
+<div class="w-horas-mias"><div><label for="p-desde">Desde</label><input id="p-desde" type="time" name="desde" value="{{ desde }}" required aria-describedby="e-horario"></div>
+<div><label for="p-hasta">Hasta</label><input id="p-hasta" type="time" name="hasta" value="{{ hasta }}" required aria-describedby="e-horario"></div></div>
+<span class="w-nota">Cuando te aprueben podrás poner un horario distinto cada día, descansos y días libres.</span>{{ err('horario') }}

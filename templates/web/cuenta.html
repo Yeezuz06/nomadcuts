@@ -1,0 +1,80 @@
+{% extends "web/base_web.html" %}
+{% set privada = true %}
+{% block title %}Mi cuenta — NomadCuts{% endblock %}
+{% block content %}
+<section class="w-sec">
+  <div class="w-cab-sec"><h1>Hola{% if cuenta.nombre %}, {{ cuenta.nombre.split()[0] }}{% endif %}</h1>
+    <form method="POST" action="/cuenta/salir"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="w-btn w-btn-borde w-btn-sm">Salir</button></form></div>
+  {% if ok %}<p class="w-exito" role="status">Listo.</p>{% endif %}
+  {% if aviso %}<p class="w-alerta" role="alert">{{ aviso }}{% if cambios %} <span data-cambios>Cambió: {{ cambios|join(', ') }}.</span>{% endif %}</p>{% endif %}
+  {% if r5.enviada %}{% set e = r5.enviada %}
+  <div class="w-exito" role="status" data-solicitud-enviada="{{ e.id }}"><p><strong>Solicitud enviada</strong></p>
+    <p>{% if e.eleccion and e.eleccion.situacion == 'esperando' and e.eleccion.vence %}{{ e.eleccion.nombre }} tiene hasta las {{ e.eleccion.vence[11:16]|hora_legible }} para responder. Te avisaremos cuando NomadCuts confirme el horario.{% elif e.estado == 'confirmada' %}Tu horario ya está confirmado.{% elif e.eleccion and e.eleccion.situacion == 'respondida' %}{{ e.eleccion.nombre }} puede atenderte. Falta que NomadCuts confirme el horario.{% else %}Te avisaremos cuando NomadCuts confirme el horario y quién te atiende.{% endif %}</p></div>{% endif %}
+  {#- UX-01: primero lo que espera una respuesta tuya (próximas citas), luego volver a reservar y los sellos. -#}
+  {% set pendientes = proximas|selectattr('decision')|list %}
+  <h2 id="t-proximas">Próximas citas{% if pendientes %} <span class="w-chip" data-pendientes="{{ pendientes|length }}">{{ pendientes|length }} pendiente{{ 's' if pendientes|length > 1 }} de tu respuesta</span>{% endif %}</h2>
+  {#- UX-02: las que esperan tu respuesta van primero (orden estable por fecha dentro de cada grupo) -#}
+  {% set proximas = pendientes + (proximas|rejectattr('decision')|list) %}
+  {% for c in proximas %}{% set accion_url = '/cuenta/cita/' ~ c.id %}{% include 'web/_cita_cliente.html' %}{% else %}{% if not repetir and not r5.tarjeta %}<div class="w-vacio"><p>No tienes citas próximas.</p><a class="w-btn w-btn-oro" href="/#disponibilidad">{{ 'Buscar mi primer horario' if r5.activo and not historial else 'Ver disponibilidad' }}</a></div>{% else %}<p class="w-dim">No tienes citas próximas.</p>{% endif %}{% endfor %}
+  {% if r5.activo and proximas %}<p><a class="w-enlace-44" href="/#disponibilidad" data-otro-servicio>Solicitar otro servicio distinto</a></p>{% endif %}
+  {% if r5.tarjeta %}{% with t = r5.tarjeta %}{% include 'web/_repite.html' %}{% endwith %}{% endif %}
+  {% if r5.activo %}
+  {% if r5.invitar %}<div class="w-tarjeta" id="regreso" data-invitacion>{% include 'web/_regreso.html' %}</div>{% endif %}
+  <div class="w-bloques">
+  {% if not r5.invitar %}<details class="w-tarjeta w-detalle" id="regreso" data-regreso><summary><strong>Mi frecuencia</strong> <span class="w-dim">{% if r5.retorno and r5.retorno.dias %}Cada {{ r5.retorno.dias }} días · {{ 'recordatorio activado' if r5.retorno.aviso else 'sin recordatorio' }}{% else %}Sin elegir{% endif %}</span></summary>
+    {% if r5.sugerida %}<p class="w-nota">Próxima fecha sugerida: {{ r5.sugerida|fecha_legible }}. No es una reserva.</p>{% endif %}{% include 'web/_regreso.html' %}</details>{% endif %}
+  <details class="w-tarjeta w-detalle" id="estilo" data-estilo data-sensible="fichas"><summary><strong>Mi estilo</strong> <span class="w-dim">{{ r5.fichas|length ~ (' ficha privada' if r5.fichas|length == 1 else ' fichas privadas') if r5.fichas else 'Sin guardar' }}</span></summary>
+    {% for f in r5.fichas %}<div data-ficha="{{ f.servicio }}"><p><strong>{{ f.nombre or f.servicio }}</strong> <span class="w-dim">· {{ f.servicio }} · actualizado el {{ f.actualizado_en[:10]|fecha_legible }}</span></p>
+      <dl class="w-dl">{% for n, v in r5.lineas(f) if n != 'Nombre del estilo' %}<dt>{{ n }}</dt><dd>{{ v }}</dd>{% endfor %}{% if r5.retorno and r5.retorno.dias %}<dt>Próxima visita</dt><dd>Cada {{ r5.retorno.dias }} días</dd>{% endif %}</dl>
+      <p><a class="w-enlace-44" href="/cuenta/estilo?servicio={{ f.servicio|urlencode }}">Editar o eliminar</a></p></div>
+    {% else %}<p>Describe tu corte una vez y decide en cada cita si lo compartes.</p>{% endfor %}
+    <p><a class="w-btn w-btn-borde" href="/cuenta/estilo">{{ 'Añadir otro servicio' if r5.fichas else 'Crear mi ficha' }}</a></p></details>
+  {% if r5.direccion %}<details class="w-tarjeta w-detalle" data-direccion-guardada data-sensible="direccion"><summary><strong>Mi dirección guardada</strong></summary><p>{{ r5.direccion.direccion }}</p>
+    <form method="POST" action="/cuenta/direccion"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="cuenta" value="{{ cuenta.id }}"><button class="w-enlace">Eliminar</button></form></details>{% endif %}
+  </div>
+  {% elif r5.fichas or r5.direccion or (r5.retorno and r5.retorno.aviso) %}
+  <div class="w-tarjeta" data-datos-guardados><h2>Mis datos guardados</h2><p class="w-nota">Esta función está en pausa. Puedes retirar permisos o eliminar lo que guardaste.</p>
+    {% for f in r5.fichas %}<form method="POST" action="/cuenta/estilo"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="cuenta" value="{{ cuenta.id }}"><input type="hidden" name="servicio" value="{{ f.servicio }}"><button class="w-enlace" name="accion" value="borrar">Eliminar mi estilo de {{ f.servicio }}</button></form>{% endfor %}
+    {% if r5.direccion %}<form method="POST" action="/cuenta/direccion"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="cuenta" value="{{ cuenta.id }}"><button class="w-enlace">Eliminar mi dirección guardada</button></form>{% endif %}
+    {% if r5.retorno and r5.retorno.aviso %}<form method="POST" action="/cuenta/retorno"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="cuenta" value="{{ cuenta.id }}"><button class="w-enlace" name="accion" value="retirar">Retirar el permiso de recordatorio</button></form>{% endif %}
+  </div>{% endif %}
+  {% if repetir %}
+  {% set zrep = (zonas_pref|selectattr('id', 'equalto', repetir.zona_id)|first) if zonas_pref else none %}
+  <div class="w-tarjeta w-repetir" data-repetir-bloque>
+    <p class="w-eti">Servicio completado</p>
+    <h2>¿Otro {{ repetir.servicio.split(' — ')[0]|lower }}?</h2>
+    <p class="w-dim">Último servicio{% if zrep %} · Zona {{ zrep.nombre }}{% endif %}</p>
+    <a class="w-btn w-btn-oro w-btn-full" data-repetir href="/disponibilidad?servicio={{ repetir.servicio|urlencode }}&zona_id={{ repetir.zona_id or '' }}">Volver a reservar</a>
+    <p class="w-nota">Revisa los horarios y el precio actual antes de solicitar: los recalculamos en ese momento.</p>
+  </div>
+  {% endif %}
+  <div class="w-tarjeta" data-tarjeta-sellos="{{ tarjeta.sellos }}"><h2>Tarjeta Nómada</h2>
+    <p class="w-sellos" aria-label="{{ tarjeta.sellos }} de {{ tarjeta.por_beneficio }} sellos">{% for i in range(tarjeta.por_beneficio) %}<span class="{{ 'on' if i < tarjeta.sellos }}"></span>{% endfor %}</p>
+    <p>{% if tarjeta.proximo_gratis %}¡Tienes $5 de descuento en tu próximo corte! Usa el cupón TARJETA al reservar.{% else %}{{ tarjeta.sellos }} de {{ tarjeta.por_beneficio }} sellos · te faltan {{ tarjeta.faltan }} visita(s) para tener $5 de descuento.{% endif %}</p></div>
+  {% if pref is not none or zonas_pref %}
+  <details class="w-tarjeta w-detalle" data-preferencias><summary><strong>Mis preferencias</strong></summary>
+    <form method="POST" action="/cuenta/preferencias" class="w-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p>Favorito: <span data-favorito-actual>{{ fav_nombre or 'ninguno (elígelo desde una cita completada)' }}</span></p>
+      {% if fav_nombre %}<label><input type="checkbox" name="quitar_favorito" value="1"> Quitar favorito</label>{% endif %}
+      <label for="pf-serv">Servicio preferido</label>
+      <select id="pf-serv" name="servicio"><option value="">Sin preferencia</option>{% for s in catalogo %}<option value="{{ s }}" {{ 'selected' if pref and pref.servicio_favorito == s }}>{{ s }}</option>{% endfor %}</select>
+      <label for="pf-zona">Zona habitual</label>
+      <select id="pf-zona" name="zona_id"><option value="">Sin preferencia</option>{% for z in zonas_pref %}<option value="{{ z.id }}" {{ 'selected' if pref and pref.zona_id == z.id }}>{{ z.nombre }}</option>{% endfor %}</select>
+      <button class="w-btn w-btn-borde">Guardar preferencias</button>
+      <p class="w-nota">Las usamos para sugerirte horarios. Siempre puedes reservar sin cuenta.</p>
+    </form></details>
+  {% endif %}
+  <h2>Historial</h2>
+  {#- UX-02: cada servicio anterior se pliega en una fila (fecha, servicio y estado); al abrirla conserva reseña,
+      ayuda y favorito. La primera queda abierta para no esconder lo más reciente. -#}
+  {% for c in historial %}{% set accion_url = '/cuenta/cita/' ~ c.id %}
+  <details class="w-hist" data-historial-fila="{{ c.id }}" {{ 'open' if loop.first }}>
+    <summary><span class="w-hist-fecha">{{ c.fecha|fecha_legible }}</span><span class="w-hist-serv">{{ (c.servicio or '').split('—')[0].strip() }}</span><span class="w-hist-est">{{ {'completada': 'Completada', 'rechazada': 'Cancelada', 'no_asistio': 'No asististe', 'cancelada': 'Cancelada'}.get(c.estado, c.estado|replace('_', ' ')|capitalize) }}</span></summary>
+    {% if r5.activo and c.id in r5.repetibles %}<p><a class="w-btn w-btn-borde w-btn-sm" data-repetir-visita="{{ c.id }}" href="/cuenta?repetir={{ c.id }}#repetir">Repetir esta visita</a></p>{% endif %}
+    {% include 'web/_cita_cliente.html' %}
+  </details>
+  {% else %}<p class="w-dim">Aún no hay servicios anteriores.</p>{% endfor %}
+  <p class="w-nota">¿Algún problema con un servicio? <a href="https://wa.me/{{ ayuda }}" rel="noopener" target="_blank">Escríbenos</a> y abrimos un caso de soporte.</p>
+</section>
+{% endblock %}

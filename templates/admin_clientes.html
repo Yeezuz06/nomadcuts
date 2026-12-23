@@ -1,11 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Clientes — Admin NomadCuts{% endblock %}
 
-{% macro wa_link(c) -%}
-https://wa.me/{{ c.tel }}?text={{ ('Hola ' ~ (c.nombre.split(' ')[0] if c.nombre else '') ~ ', soy tu barbero de NomadCuts ✂️. ¿Te toca corte? ' ~
-  ('Tu próximo corte es GRATIS con tu Tarjeta Nómada 🎁' if c.proximo_gratis else 'Llevas ' ~ c.sellos ~ ' de 5 sellos en tu Tarjeta Nómada.') ~
-  ' Dime qué día te queda bien.')|urlencode }}
-{%- endmacro %}
 
 {% block content %}
 <div class="container adm-wrap">
@@ -27,8 +22,8 @@ https://wa.me/{{ c.tel }}?text={{ ('Hola ' ~ (c.nombre.split(' ')[0] if c.nombre
     <div class="adm-kpi"><b>{{ t.pct_recurrentes }}%</b><span>Vuelven ({{ t.recurrentes }} con 2+ cortes)</span></div>
     <div class="adm-kpi"><b>{{ t.cortes_mes }}</b><span>Cortes este mes · {{ t.cortes_total }} en total</span></div>
     <div class="adm-kpi"><b>${{ '%.0f'|format(t.ticket) }}</b><span>Ticket promedio por corte</span></div>
-    <a class="adm-kpi" href="?f=recuperar"><b style="color:#ff9b9b;">{{ t.recuperar }}</b><span>Por recuperar (+5 semanas sin venir) →</span></a>
-    <a class="adm-kpi" href="?f=gratis"><b>{{ t.gratis }}</b><span>Tienen el próximo corte gratis →</span></a>
+    <a class="adm-kpi" href="?f=recuperar"><b style="color:#ff9b9b;">{{ t.recuperar }}</b><span>Para seguimiento (35+ días desde su último servicio) →</span></a>
+    <a class="adm-kpi" href="?f=gratis"><b>{{ t.gratis }}</b><span>Tienen la tarjeta completa →</span></a>
   </div>
 
   {% if t.por_origen %}
@@ -40,8 +35,9 @@ https://wa.me/{{ c.tel }}?text={{ ('Hola ' ~ (c.nombre.split(' ')[0] if c.nombre
   <div class="adm-filters">
     <input type="search" class="adm-search" id="buscar" placeholder="Buscar por nombre o teléfono…" aria-label="Buscar cliente">
     <a class="adm-chip {% if not filtro %}on{% endif %}" href="?">Todos</a>
-    <a class="adm-chip {% if filtro == 'recuperar' %}on{% endif %}" href="?f=recuperar">Por recuperar</a>
-    <a class="adm-chip {% if filtro == 'gratis' %}on{% endif %}" href="?f=gratis">Corte gratis</a>
+    <a class="adm-chip {% if filtro == 'recuperar' %}on{% endif %}" href="?f=recuperar">Para seguimiento</a>
+    <a class="adm-chip {% if filtro == 'gratis' %}on{% endif %}" href="?f=gratis">Tarjeta completa</a>
+    <a class="adm-chip {% if filtro == 'beneficio' %}on{% endif %}" href="?f=beneficio">Beneficio cerca</a>
     <a class="adm-chip {% if filtro == 'cumple' %}on{% endif %}" href="?f=cumple">Cumpleaños del mes</a>
   </div>
 
@@ -67,7 +63,7 @@ https://wa.me/{{ c.tel }}?text={{ ('Hola ' ~ (c.nombre.split(' ')[0] if c.nombre
         <td>{% if c.ultimo %}{{ c.ultimo }}<div class="adm-sub">hace {{ c.dias }} días</div>{% else %}<span class="adm-sub">—</span>{% endif %}</td>
         <td class="num">${{ '%.0f'|format(c.gasto) }}</td>
         <td>
-          {% if c.proximo_gratis %}<span class="adm-badge gold">🎁 Próximo gratis</span>{% endif %}
+          {% if c.proximo_gratis %}<span class="adm-badge gold">🎁 $5 en el próximo</span>{% endif %}
           {% if c.proxima %}<span class="adm-badge green">Cita {{ c.proxima }}</span>{% endif %}
           {% if c.recuperar %}<span class="adm-badge red">Recuperar</span>{% endif %}
           {% if c.cumple_mes %}<span class="adm-badge gold">🎂 Cumple</span>{% endif %}
@@ -75,11 +71,10 @@ https://wa.me/{{ c.tel }}?text={{ ('Hola ' ~ (c.nombre.split(' ')[0] if c.nombre
           {% if not c.cortes and not c.proxima %}<span class="adm-badge gray">Sin cortes</span>{% endif %}
         </td>
         <td>
-          {% if c.recuperar or c.proximo_gratis %}
-          <a class="adm-wa" href="{{ wa_link(c) }}" target="_blank" rel="noopener">WhatsApp →</a>
-          {% else %}
+          {# 01D.1 · sin atajo promocional: la invitación solo sale por el flujo de preparación, que exige
+             ciclo elegible y aceptación registrada; reservar sigue disponible para todos #}
+          {% if c.recuperar %}<a class="adm-wa" href="{{ url_for('preparar_seguimiento', tel=c.tel) }}">Preparar WhatsApp →</a><br>{% endif %}
           <a class="adm-sub" href="{{ url_for('admin_nueva_cita', tel=c.tel) }}">+ cita</a>
-          {% endif %}
         </td>
       </tr>
       {% endfor %}

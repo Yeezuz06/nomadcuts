@@ -1,0 +1,2 @@
+{#- WhatsApp con el pedido ya escrito: quien prefiere el chat llega con servicio, sector y día. Nunca lleva datos personales. -#}
+{% macro enlace(ayuda, partes) -%}https://wa.me/{{ ayuda }}?text={{ ('Hola, quiero reservar' ~ partes|select|join('') ~ '.')|urlencode }}{%- endmacro %}

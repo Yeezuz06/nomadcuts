@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Revisar solicitud · NomadCuts{% endblock %}
+{% block content %}
+<section style="width:min(100% - 32px,480px);margin:110px auto 60px;line-height:1.55;overflow-wrap:anywhere;">
+  {% if cambio %}<p role="alert" data-condiciones-cambiaron>Cambiaron las condiciones de cobro o falta el resumen. Revisa los importes antes de solicitar.</p>{% endif %}
+  <h1>Revisa tu cita</h1>
+  <h2>{{ datos.servicio.split(' — ')[0] }}</h2>
+  <p>{{ datos.fecha|fecha_legible }} · {{ datos.hora|hora_legible }}</p>
+  <p>{{ datos.direccion }} · {{ sector_txt or (zona.nombre if zona else 'Zona por confirmar') }}</p>
+  {% if datos.cupon %}<p>Cupón aplicado · {{ datos.cupon }}</p>{% endif %}
+  {% if recargo %}<p>Traslado incluido · {{ dinero(recargo) }}</p>{% endif %}
+  <div style="background:var(--card,#171717);border-radius:18px;margin:22px 0;padding:20px;">
+    <strong>Total · {{ dinero(ex.total) }}</strong>
+    <p>Al reservar · {{ dinero(ex.al_reservar) }}</p>
+    <p>Al terminar · {{ dinero(ex.al_terminar) }}</p>
+  </div>
+  <p>NomadCuts confirmará el horario y quién te atiende.</p>
+  <form method="post" action="{{ url_for('agendar') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for k, v in datos.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <input type="hidden" name="propuesta" value="{{ propuesta }}">
+    <button class="btn btn-primary" style="min-height:48px;width:100%;margin:16px 0">Solicitar cita</button>
+  </form>
+  <a class="btn btn-outline" href="{{ url_for('agendar') }}">Cambiar datos</a>
+</section>
+{% endblock %}

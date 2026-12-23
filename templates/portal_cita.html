@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Cita — Portal NomadCuts{% endblock %}
+{% block content %}
+<div class="po-wrap">
+  {% set titulo = c.servicio %}{% set pestana = 'agenda' %}
+  {% include '_portal_cabecera.html' %}
+  <article class="po-card" data-cita="{{ c.cita_id }}">
+    {% if c.en_revision %}<span class="po-estado alerta" data-en-revision>En revisión por NomadCuts</span>{% else %}<span class="po-estado firme">Asignación confirmada</span>{% endif %}
+    {% if c.reserva != 'Reserva confirmada' %}<span class="po-estado espera">{{ c.reserva }}</span>{% endif %}
+    <dl class="po-dl">
+      <dt>Fecha</dt><dd>{{ c.fecha_txt }}</dd>
+      <dt>Hora</dt><dd>{{ c.hora|hora_legible }} <small class="po-nota">(hora de Panamá)</small></dd>
+      <dt>Duración</dt><dd>{{ c.duracion }} min</dd>
+      <dt>Zona</dt><dd>{{ c.zona or 'Zona por confirmar' }}</dd>
+    </dl>
+    {% if c.pago_estimado %}<p class="nc-neto">Tu pago estimado · Simulación <strong>{{ 'Por definir' if c.pago_estimado == 'por_definir' else c.pago_estimado }}</strong></p>{% endif %}
+    <p class="po-nota">NomadCuts te enviará la dirección exacta y coordinará con el cliente.</p>
+  </article>
+  {% if estilo %}
+  <section class="po-card" data-preferencias-hoy data-sensible="preferencias" aria-labelledby="t-pref"><h2 id="t-pref" class="po-sub">{{ 'Preferencias para hoy' if es_hoy else 'Preferencias para esta cita' }}</h2>
+    <dl class="po-dl">{% for n, v in estilo %}<dt>{{ n }}</dt><dd>{{ v }}</dd>{% endfor %}</dl>
+    <p class="po-nota">El cliente las autorizó solo para esta cita.</p></section>{% endif %}
+  {% include '_servicio_portal.html' %}
+  <a class="btn btn-outline" href="{{ url_for('portal_agenda') }}">← Mi agenda</a>
+</div>
+{% endblock %}

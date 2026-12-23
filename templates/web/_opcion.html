@@ -1,0 +1,11 @@
+{#- UX-03 · ficha breve de una persona disponible: motivo simple, perfil y reseñas verificadas. Nunca minutos, carga ni
+    punto de salida. `o` = opción, `principal` = la sugerida o la elegida. -#}
+<div class="w-opcion" data-opcion="{{ o.slug }}" {{ 'data-sugerida' if o.sugerido }}>
+  {% if o.imagen %}<img src="/portafolio/{{ o.imagen }}" alt="{{ 'Foto' if o.foto else 'Trabajo' }} de {{ o.nombre }}" width="72" height="72">{% else %}<span class="w-opcion-letra" aria-hidden="true">{{ o.nombre[0] }}</span>{% endif %}
+  <div>
+    <p class="w-opcion-nombre"><strong>{{ o.nombre }}</strong>{% if o.favorito %} <span class="w-chip" data-favorito-disponible>Tu favorito</span>{% endif %}{% if o.nivel == 'pro' %} <span class="w-chip w-chip-pro" data-nivel="pro">Pro</span>{% endif %}</p>
+    <p class="w-dim" data-razon>{{ o.razon }}</p>
+    <p class="w-dim">{% if o.resenas.n %}<span class="w-estrellas" aria-hidden="true">★</span> {{ o.resenas.media }} · {{ o.resenas.n }} reseña{{ 's' if o.resenas.n != 1 }} verificada{{ 's' if o.resenas.n != 1 }}{% else %}Aún sin reseñas verificadas{% endif %}</p>
+    <a href="/equipo/{{ o.slug }}">Ver perfil</a>
+  </div>
+</div>

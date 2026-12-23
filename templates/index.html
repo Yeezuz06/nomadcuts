@@ -11,6 +11,7 @@
 ] %}
 
 {% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/anton.css') }}" />
 
 {% set hero_reservar = url_for('agendar') %}
 {% include '_hero_video.html' %}
@@ -124,7 +125,7 @@
       <div class="ed-step">
         <div class="ed-step-num">2</div>
         <h3>Reserva en línea</h3>
-        <p>Escoge fecha y hora, deja tu dirección y confirma con un depósito de $5 por Yappy.</p>
+        <p>Escoge fecha y hora y deja tu dirección. {{ regla_cobro }}</p>
       </div>
       <div class="ed-step">
         <div class="ed-step-num">3</div>
@@ -241,7 +242,7 @@
     <div class="faq-list" data-reveal style="--d:.1s">
       <details class="faq-item">
         <summary class="faq-q">¿En qué zonas de Panamá trabajan?</summary>
-        <p class="faq-a">Atendemos la Ciudad de Panamá: San Francisco, Costa del Este, Punta Pacífica, Bella Vista, El Cangrejo, Obarrio, Paitilla, Albrook y más. Si tienes duda de tu zona, escríbenos por WhatsApp.</p>
+        <p class="faq-a">Trabajamos por sectores de Ciudad de Panamá, según la disponibilidad de cada profesional. Escríbenos por WhatsApp y te confirmamos si llegamos al tuyo.</p>
       </details>
       <details class="faq-item">
         <summary class="faq-q">¿Cuánto dura el servicio?</summary>
@@ -253,7 +254,7 @@
       </details>
       <details class="faq-item">
         <summary class="faq-q">¿Cómo se paga?</summary>
-        <p class="faq-a">Confirmas la cita con un depósito de $5 por Yappy. El resto se paga en efectivo o Yappy el día del servicio.</p>
+        <p class="faq-a">{{ regla_cobro }}</p>
       </details>
     </div>
   </div>
@@ -266,13 +267,13 @@
   "@type": "FAQPage",
   "mainEntity": [
     { "@type": "Question", "name": "¿En qué zonas de Panamá trabajan?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Atendemos la Ciudad de Panamá: San Francisco, Costa del Este, Punta Pacífica, Bella Vista, El Cangrejo, Obarrio, Paitilla, Albrook y más." } },
+      "acceptedAnswer": { "@type": "Answer", "text": "Trabajamos por sectores de Ciudad de Panamá, según la disponibilidad de cada profesional. Escríbenos y te confirmamos si llegamos al tuyo." } },
     { "@type": "Question", "name": "¿Cuánto dura el servicio?",
       "acceptedAnswer": { "@type": "Answer", "text": "Un corte toma entre 30 y 45 minutos. Corte con barba, alrededor de una hora." } },
     { "@type": "Question", "name": "¿Qué necesito tener en casa?",
       "acceptedAnswer": { "@type": "Answer", "text": "Solo un espacio con buena luz. Nosotros llevamos todas las herramientas profesionales." } },
     { "@type": "Question", "name": "¿Cómo se paga?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Confirmas con un depósito de $5 por Yappy. El resto se paga en efectivo o Yappy el día del servicio." } }
+      "acceptedAnswer": { "@type": "Answer", "text": {{ regla_cobro|tojson }} } }
   ]
 }
 </script>

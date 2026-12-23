@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Asignaciones — Admin NomadCuts{% endblock %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab">
+    <div>
+      <span class="tag">Panel · Asignaciones</span>
+      <h1>¿Quién atiende?</h1>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('admin_profesionales') }}">Profesionales →</a>
+  </div>
+
+  <nav class="pr-hoy" aria-label="Categorías" style="margin-top:0;">
+    {% for k, nombre in P.CATEGORIAS.items() %}
+    <a href="{{ url_for('admin_asignaciones', f=k, profesional=prof, desde=desde, hasta=hasta) }}" data-cat="{{ k }}"
+       class="{{ 'cero' if not t.cuentas[k] }} {{ 'alerta' if k in ('cercanas', 'revisar') and t.cuentas[k] }}"
+       {% if f == k %}aria-current="page" style="background:var(--bg-3);"{% endif %}>
+      <b>{{ t.cuentas[k] }}</b><span>{{ nombre }}</span></a>
+    {% endfor %}
+  </nav>
+
+  <form method="GET" class="pr-filtros">
+    <input type="hidden" name="f" value="{{ f }}">
+    <div class="adm-field"><label for="profesional">Profesional</label>
+      <select id="profesional" name="profesional"><option value="">Todos</option>
+        {% for p in lista_prof %}<option value="{{ p.id }}" {{ 'selected' if prof == p.id }}>{{ p.nombre }}</option>{% endfor %}
+      </select></div>
+    <div class="adm-field"><label for="desde">Desde</label><input type="date" id="desde" name="desde" value="{{ desde or '' }}"></div>
+    <div class="adm-field"><label for="hasta">Hasta</label><input type="date" id="hasta" name="hasta" value="{{ hasta or '' }}"></div>
+    <button class="btn btn-outline adm-btn">Filtrar</button>
+  </form>
+
+  <p class="adm-hint">Próximas citas abiertas (desde hoy). Cada cita está en una sola de «por asignar», «esperando
+    respuesta» o «con responsable»; «cercanas» (hoy y {{ P.DIAS_CERCANA }} días) y «revisión» se superponen.</p>
+
+  {% set lista = t.listas[f] %}
+  {% if lista %}
+  <div class="sg-lista" data-lista="{{ f }}" data-n="{{ lista|length }}">
+    {% for c in lista %}
+    <div class="sg-item" data-cita="{{ c.id }}">
+      <div>
+        <h3><a href="{{ url_for('admin_cita', cita_id=c.id) }}#asignacion">{{ c.fecha }} · {{ c.hora }} · {{ P.servicio_corto(c.servicio) }}</a></h3>
+        <div class="sg-datos">
+          <span>{{ c.nombre }}</span>
+          <span>{{ c.estado|replace('_', ' ') }}</span>
+          {% if c.pendiente %}<span>Esperando a <b>{{ c.pendiente.nombre }}</b>{% if c.respuesta %} · <span data-respuesta="{{ c.respuesta }}">{{ P.ESTADO_RESPUESTA[c.respuesta] }}</span>{% endif %}</span>{% endif %}
+          {% if c.responsable %}<span>Responsable: <b>{{ c.responsable.nombre }}</b></span>{% elif not c.pendiente %}<span><b>Por asignar</b></span>{% endif %}
+          {% for a in c.alertas %}<span class="adm-badge red">{{ a }}</span>{% endfor %}
+        </div>
+      </div>
+      <a class="btn btn-outline adm-btn" href="{{ url_for('admin_cita', cita_id=c.id) }}#asignacion">Abrir</a>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="sg-vacio">No hay citas en esta lista.</div>
+  {% endif %}
+</div>
+{% endblock %}

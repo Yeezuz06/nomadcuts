@@ -1,4 +1,9 @@
 <!DOCTYPE html>
+{#- 02B.1 · rutas privadas (portal y la pantalla que muestra una invitación): sin analítica, etiquetas de
+    marketing ni scripts externos. El sitio público y el resto del panel no cambian. -#}
+{#- Integral · W1: tampoco en el panel (/admin) y nunca con ANALITICA_PUBLICA=false (demo local y navegador de pruebas). -#}
+{% set ruta_privada = request.path == '/portal' or request.path.startswith('/portal/') or request.path == '/admin'
+   or request.path.startswith('/admin/') or sin_terceros|default(false) or not analitica_publica|default(true) %}
 <html lang="es">
 <head>
   <script>
@@ -6,15 +11,22 @@
       var d = document.documentElement;
       d.classList.add('js');
       try {
-        if (!sessionStorage.getItem('nc_loaded') &&
-            !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (!sessionStorage.getItem('nc_loaded') && !{{ 'true' if ruta_privada and (request.path.startswith('/admin') or request.path.startswith('/portal')) else 'false' }} &&
+            !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {   /* UX-01: sin pantalla de carga en panel y portal */
           d.classList.add('is-loading');
-          // Seguro: si algo falla, la pantalla de carga nunca bloquea más de 4.5 s
-          setTimeout(function () { d.classList.remove('is-loading'); }, 4500);
+          // UX-02: si script.js falla (error de carga o de ejecución) la pantalla de carga se quita al instante;
+          // el seguro de tiempo baja de 4.5 s a 2.8 s (la intro normal dura ~2.6 s).
+          var quitar = function () { d.classList.remove('is-loading'); };
+          window.addEventListener('error', function (e) {      // solo fallos de scripts (no imágenes ni fuentes)
+            var t = e && e.target;
+            if (!t || t === window || t.tagName === 'SCRIPT') quitar();
+          }, true);
+          setTimeout(quitar, 2800);
         }
       } catch (e) {}
     })();
   </script>
+  {% if not ruta_privada %}
   <!-- Google Tag Manager -->
   <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
   new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
@@ -22,6 +34,7 @@
   'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
   })(window,document,'script','dataLayer','GTM-PQ3VDK7H');</script>
   <!-- End Google Tag Manager -->
+  {% endif %}
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
@@ -48,6 +61,7 @@
   <meta name="twitter:description" content="Barbería de primer nivel a tu puerta en Panamá. Agenda tu cita en 3 pasos." />
   <meta name="twitter:image"       content="https://nomadcuts.online/static/img/hero.jpg" />
 
+  {% if not ruta_privada %}{# la ficha pública del negocio no hace falta en páginas privadas (noindex) #}
   <!-- ── Schema.org LocalBusiness ── -->
   <script type="application/ld+json">
   {
@@ -89,6 +103,7 @@
     "sameAs": ["https://www.instagram.com/nomadcutspty/"]
   }
   </script>
+  {% endif %}
 
   <!-- ── Favicon ── -->
   <link rel="icon" type="image/png" sizes="32x32" href="{{ url_for('static', filename='img/favicon-32.png') }}" />
@@ -98,16 +113,16 @@
   <link rel="shortcut icon" href="{{ url_for('static', filename='img/favicon-32.png') }}" />
   <link rel="apple-touch-icon" sizes="180x180" href="{{ url_for('static', filename='img/favicon-180.png') }}" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500;600&family=Anton&display=swap" rel="stylesheet" />
+  {#- UX-05.1 · sin fuentes de terceros: familias del sistema (ver --font en style.css). Ninguna visita avisa a otro dominio. -#}
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
 </head>
-<body>
+<body{% if request.path == '/portal' or request.path.startswith('/portal/') %} data-titular="{{ titular() }}" data-metodo="{{ request.method }}"{% endif %}>
+  {% if not ruta_privada %}
   <!-- Google Tag Manager (noscript) -->
   <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-PQ3VDK7H"
   height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   <!-- End Google Tag Manager (noscript) -->
+  {% endif %}
 
   <!-- ── Pantalla de carga ── -->
   <div class="nc-loader" id="nc-loader" aria-hidden="true">
@@ -118,6 +133,11 @@
     <div class="nc-loader-meta">Barbería a domicilio · Panamá</div>
   </div>
 
+  {% set es_admin = request.path.startswith('/admin') %}
+  {% set admin_sesion = es_admin and not request.path.startswith('/admin/login') %}
+  {% set es_portal = request.path == '/portal' or request.path.startswith('/portal/') %}{# 02B: portal del profesional #}
+  {% set portal_sesion = es_portal and session.get('portal') %}
+  {% set con_periodo = request.endpoint in ('admin_metricas', 'admin_pagos') %}{# conserva el periodo entre Métricas y Pagos #}
   <!-- ── Navegación ── -->
   <nav class="nav" id="main-nav">
     <a href="{{ url_for('inicio') }}" class="nav-logo">
@@ -128,14 +148,27 @@
       <span class="nav-logo-fallback">NOMADCUTS</span>
     </a>
     <div class="nav-links">
+      {% if es_portal %}
+      {#- UX-01: en el portal, las pestañas y la única salida están en su cabecera -#}
+      {% elif admin_sesion %}{# 01D: dentro del panel, navegación de trabajo en lugar de la comercial #}
+      <a href="{{ url_for('admin') }}">Panel</a>
+      <a href="{{ url_for('admin_seguimiento') }}">Seguimiento</a>
+      <a href="{{ url_for('admin_profesionales') }}">Profesionales</a>
+      <a href="{{ url_for('admin_clientes') }}">Clientes</a>
+      <a href="{{ url_for('admin_pagos', p=request.args.get('p') if con_periodo else None, desde=request.args.get('desde') if con_periodo else None, hasta=request.args.get('hasta') if con_periodo else None) }}">Pagos</a>
+      <a href="{{ url_for('admin_metricas', p=request.args.get('p') if con_periodo else None, desde=request.args.get('desde') if con_periodo else None, hasta=request.args.get('hasta') if con_periodo else None) }}">Métricas</a>
+      {% if ux03 %}<a href="{{ url_for('admin_saldos') }}">Saldos</a>{% endif %}
+      <a href="{{ url_for('admin_nueva_cita') }}" class="nav-cta">+ Cita</a>
+      {% else %}
       <a href="{{ url_for('inicio') }}">Inicio</a>
       <a href="{{ url_for('servicios') }}">Servicios</a>
       <a href="{{ url_for('estilos') }}">Estilos</a>
       <a href="{{ url_for('historia') }}">Historia</a>
       <a href="{{ url_for('promociones') }}">Beneficios</a>
       <a href="{{ url_for('agendar') }}" class="nav-cta">Reservar</a>
+      {% endif %}
     </div>
-    <button class="nav-toggle" id="nav-toggle" aria-label="Menú">
+    <button class="nav-toggle" id="nav-toggle" aria-label="Menú" {% if es_portal %}hidden style="display:none"{% endif %}>
       <span></span><span></span><span></span>
     </button>
     <div class="scroll-progress" id="scroll-progress"></div>
@@ -144,6 +177,17 @@
   <!-- ── Mobile Overlay ── -->
   <div class="nav-overlay" id="nav-overlay">
     <button class="nav-overlay-close" id="nav-overlay-close" aria-label="Cerrar">×</button>
+    {% if es_portal %}{# UX-01: el portal navega con sus pestañas #}
+    {% elif admin_sesion %}
+    <a href="{{ url_for('admin') }}">Panel</a>
+    <a href="{{ url_for('admin_seguimiento') }}">Seguimiento</a>
+      <a href="{{ url_for('admin_profesionales') }}">Profesionales</a>
+    <a href="{{ url_for('admin_clientes') }}">Clientes</a>
+    <a href="{{ url_for('admin_pagos', p=request.args.get('p') if con_periodo else None, desde=request.args.get('desde') if con_periodo else None, hasta=request.args.get('hasta') if con_periodo else None) }}">Pagos</a>
+    <a href="{{ url_for('admin_metricas', p=request.args.get('p') if con_periodo else None, desde=request.args.get('desde') if con_periodo else None, hasta=request.args.get('hasta') if con_periodo else None) }}">Métricas</a>
+    <a href="{{ url_for('admin_historial') }}">Historial</a>
+    <a href="{{ url_for('admin_nueva_cita') }}" style="color:var(--gold);">+ Nueva cita</a>
+    {% else %}
     <a href="{{ url_for('inicio') }}">Inicio</a>
     <a href="{{ url_for('servicios') }}">Servicios</a>
     <a href="{{ url_for('estilos') }}">Estilos</a>
@@ -152,11 +196,13 @@
     <a href="{{ url_for('inicio') }}#zona">Zona de servicio</a>
     <a href="{{ url_for('inicio') }}#preguntas">Preguntas</a>
     <a href="{{ url_for('agendar') }}" style="color:var(--gold);">Reservar cita</a>
+    {% endif %}
   </div>
 
   <main>{% block content %}{% endblock %}</main>
 
   <!-- ── Footer ── -->
+  {% if not admin_sesion and not es_portal %}
   <footer class="footer">
     <div class="footer-inner">
       <div class="footer-brand">
@@ -187,7 +233,9 @@
       <p>&copy; NomadCuts · Barbería a domicilio en Panamá</p>
     </div>
   </footer>
+  {% endif %}
 
+  {% if not es_admin and not es_portal %}
   <!-- ── WhatsApp FAB ── -->
   <a href="https://wa.me/50769061127?text=Hola%20NomadCuts%2C%20quiero%20consultar%20sobre%20un%20corte%20a%20domicilio"
      target="_blank" rel="noopener" class="whatsapp-fab" aria-label="Contactar por WhatsApp">
@@ -196,12 +244,16 @@
     </svg>
     <span class="whatsapp-fab-label">WhatsApp</span>
   </a>
+  {% endif %}
 
   <!-- ── GSAP ── -->
+  {% if not ruta_privada %}
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
-  <script src="{{ url_for('static', filename='js/script.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/chatbot.js') }}" defer></script>
+  {% endif %}
+  {% if es_portal %}<script src="{{ url_for('static', filename='js/vigencia.js') }}"></script>{% endif %}
+  <script src="{{ url_for('static', filename='js/script.js') }}" onerror="document.documentElement.classList.remove('is-loading')"></script>
+  {% if not es_admin and not es_portal %}<script src="{{ url_for('static', filename='js/chatbot.js') }}" defer></script>{% endif %}
   {% block extra_scripts %}{% endblock %}
 </body>
 </html>

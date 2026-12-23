@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Liquidación #{{ liq.id }} — Admin NomadCuts{% endblock %}
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab">
+    <div><span class="tag">Liquidación simulada</span><h1>#{{ liq.id }} · {{ liq.nombre }}</h1>
+      <div class="sg-datos"><span class="adm-badge {{ 'gold' if liq.estado == 'cerrada' else '' }}" data-estado="{{ liq.estado }}">{{ L.ESTADOS[liq.estado] }}</span>
+        <span>{{ liq.periodo_desde }} → {{ liq.periodo_hasta }}</span><span>v{{ liq.version }}</span></div></div>
+    <a class="btn btn-outline" href="{{ url_for('admin_liquidaciones') }}">← Liquidaciones</a>
+    <a class="btn btn-outline" data-exportar href="{{ url_for('admin_liquidacion_csv', liq_id=liq.id) }}">Exportar resumen (CSV)</a>
+  </div>
+  {% if error %}<div class="adm-err" role="alert">{{ error }}</div>{% endif %}
+  {% if ok %}<div class="sg-aviso ok" role="status">Hecho.</div>{% endif %}
+  {% if cambios %}<div class="sg-aviso" role="note" data-cambios-tras-cierre="{{ cambios|length }}">Cambiaron citas después del cierre:
+    {% for c in cambios %}#{{ c.cita_id }} ({{ c.motivo }}){% if not loop.last %}, {% endif %}{% endfor %}. No se reescribe esta liquidación: corrígelo con un ajuste en la siguiente.</div>{% endif %}
+  <section class="sg-sec">
+    <div class="sg-scroll" style="overflow-x:auto;"><table class="sg-tabla"><thead><tr><th>Cita</th><th>Base</th><th>Comisión</th><th>Para el profesional</th><th>Recibió NomadCuts</th><th>Recibió el profesional</th><th>Saldo</th></tr></thead><tbody>
+    {% for l in lineas %}<tr data-linea="{{ l.cita_id }}"><td><a href="{{ url_for('admin_cita', cita_id=l.cita_id) }}">#{{ l.cita_id }}</a></td><td>{{ P.formatear(l.base_centavos) }}</td>
+      <td>{{ P.formatear(l.comision_centavos) }} ({{ '%g'|format(l.puntos_basicos / 100) }} %)</td><td>{{ P.formatear(l.neto_profesional) }}</td><td>{{ P.formatear(l.recibido_plataforma) }}</td><td>{{ P.formatear(l.recibido_profesional) }}</td><td>{{ L.texto_saldo(l.saldo_centavos) }}</td></tr>{% endfor %}
+    {% for a in ajustes %}<tr data-ajuste="{{ a.id }}"><td colspan="6">Ajuste: {{ a.motivo }} ({{ a.creada_por }})</td><td>{{ '+' if a.monto_centavos > 0 else '−' }}{{ P.formatear(a.monto_centavos|abs) }}</td></tr>{% endfor %}
+    </tbody></table></div>
+    <p style="margin-top:10px;">Comisión total {{ P.formatear(liq.comision_centavos) }} · <b data-saldo-total="{{ liq.saldo_centavos }}">{{ L.texto_saldo(liq.saldo_centavos) }}</b></p>
+    <p class="sg-nota" data-cierre-no-salda>Cerrar una liquidación no demuestra que se pagó: los saldos por entregar solo bajan con un abono verificado.</p>
+    {% if liq.estado == 'cerrada' %}<p class="sg-nota" data-simulado>Cierre simulado el {{ liq.cerrada_en[:16]|replace('T', ' ') }} por {{ liq.cerrada_por }}: no se hizo ninguna transferencia. En producción, aquí se registraría el pago real fuera del sistema.</p>{% endif %}
+  </section>
+  {% if liq.estado in ('borrador', 'revision') %}
+  <section class="sg-sec"><h2>Acciones</h2>
+    <div class="sg-botones">
+      {% if liq.estado == 'borrador' %}<form method="POST">{{ csrf() }}<input type="hidden" name="accion" value="revision"><input type="hidden" name="version" value="{{ liq.version }}"><button class="btn btn-primary adm-btn">Enviar a revisión</button></form>{% endif %}
+      {% if liq.estado == 'revision' %}<form method="POST">{{ csrf() }}<input type="hidden" name="accion" value="cerrar"><input type="hidden" name="version" value="{{ liq.version }}"><button class="btn btn-primary adm-btn">Cerrar (simulado)</button></form>{% endif %}
+      <form method="POST">{{ csrf() }}<input type="hidden" name="accion" value="anular"><input type="hidden" name="version" value="{{ liq.version }}"><button class="btn btn-outline adm-btn">Anular</button></form>
+    </div>
+    <form method="POST" class="sg-botones" style="margin-top:10px;">{{ csrf() }}<input type="hidden" name="accion" value="ajuste"><input type="hidden" name="version" value="{{ liq.version }}">
+      <input name="monto" required size="8" placeholder="+5.00 / −5.00" aria-label="Importe del ajuste"><input name="motivo" required maxlength="200" placeholder="Motivo" aria-label="Motivo del ajuste">
+      <button class="btn btn-outline adm-btn">Añadir ajuste</button></form>
+    <p class="sg-nota">Un ajuste devuelve la liquidación a borrador para revisarla otra vez.</p>
+  </section>{% endif %}
+</div>
+{% endblock %}

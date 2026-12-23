@@ -1,0 +1,37 @@
+{% include '_seguimiento_estilos.html' %}
+<style>
+  /* 02A · profesionales y asignación (solo panel) */
+  .pr-chk { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
+  .pr-chk label { display: flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--text); font-weight: 400; }
+  label.pr-chk { align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 400; color: var(--text); }
+  .pr-chk input { width: 18px; height: 18px; accent-color: var(--gold); }
+  .pr-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-bottom: 18px; }
+  .pr-filtros .adm-field { min-width: 140px; }
+  .pr-hoy { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--border);
+            border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin: -12px 0 28px; }
+  .pr-hoy a { background: var(--bg-2); padding: 10px 12px; display: block; min-width: 0; }
+  .pr-hoy a:hover, .pr-hoy a:focus-visible { background: var(--bg-3); }
+  .pr-hoy b { font-size: 20px; color: var(--gold); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .pr-hoy a.cero b { color: var(--muted); }
+  .pr-hoy a.alerta b { color: #ff9b9b; }
+  .pr-hoy span { font-size: 12px; color: var(--muted); }
+  .pr-hoy .pr-tit { grid-column: 1 / -1; background: var(--bg-2); padding: 8px 12px 0; font-size: 11px; letter-spacing: .08em;
+                    text-transform: uppercase; color: var(--gold); }
+  @media (max-width: 560px) { .pr-hoy { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .pr-texto { background: var(--bg-2); border: 1px dashed var(--border); padding: 12px; font-size: 14px; line-height: 1.5; }
+  .pr-caja { border: 1px solid var(--border); background: var(--bg-2); padding: 14px; margin-bottom: 14px; }
+  .pr-caja h3 { font-size: 15px; margin: 0 0 8px; }
+  /* 02A.1 · las alertas largas no desbordan la lista a 390 px */
+  .sg-item > * { min-width: 0; }
+  .sg-item { overflow-wrap: anywhere; }
+  .sg-item .adm-badge { white-space: normal; text-align: left; }
+</style>
+<style>
+@media (max-width: 720px) {                                  /* UX-04.1 · filas apiladas: ningún importe fuera de vista */
+  .nc-apilable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nc-apilable, .nc-apilable tbody, .nc-apilable tr, .nc-apilable td { display: block; width: 100%; }
+  .nc-apilable tr { padding: 10px 0; border-bottom: 1px solid var(--border, #2a2a2a); }
+  .nc-apilable td { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border: 0; text-align: right; }
+  .nc-apilable td::before { content: attr(data-l); color: var(--muted, #a3a3a3); text-align: left; }
+}
+</style>

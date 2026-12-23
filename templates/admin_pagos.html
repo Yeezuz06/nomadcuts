@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Pagos — Admin NomadCuts{% endblock %}
+
+{% block content %}
+{% include "_pagos_estilos.html" %}
+<div class="container pg-wrap">
+  <div class="adm-top">
+    <div>
+      <span class="tag">Panel · Control financiero</span>
+      <h1>Pagos</h1>
+    </div>
+    <div class="adm-actions">
+      <a href="{{ url_for('admin_metricas', **(base_args or {})) if disponible and base_args else url_for('admin_metricas') }}" class="btn btn-outline">Métricas</a>
+      <a href="{{ url_for('admin') }}" class="btn btn-outline">← Panel</a>
+    </div>
+  </div>
+
+  {% if not disponible %}
+  <div class="pg-vacio">
+    <h2>Registro de pagos no activado</h2>
+    <p>La migración 0003 todavía no se aplicó en esta base. El resto del panel funciona igual.</p>
+  </div>
+  {% else %}
+  {% set P = pagos %}
+  {% set filtros_args = {} %}
+  {% for k in ('metodo', 'estado', 'cita') %}{% if base_args.get(k) %}{% set _ = filtros_args.update({k: base_args[k]}) %}{% endif %}{% endfor %}
+  <nav class="mx-periodo" aria-label="Periodo" style="display:flex;flex-wrap:wrap;gap:8px;">
+    {% for k, n in periodos if k != 'rango' %}
+    <a class="adm-chip {% if clave == k %}on{% endif %}" href="{{ url_for('admin_pagos', p=k, **filtros_args) }}"
+       {% if clave == k %}aria-current="page"{% endif %}>{{ n }}</a>
+    {% endfor %}
+    <span class="adm-chip {% if clave == 'rango' %}on{% endif %}" {% if clave == 'rango' %}aria-current="page"{% endif %}>Personalizado</span>
+  </nav>
+  <form method="get" class="pg-filtros" aria-label="Rango personalizado">
+    <input type="hidden" name="p" value="rango">
+    {% for k, v in filtros_args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <div class="pg-campo"><label for="r-desde">Desde</label>
+      <input id="r-desde" type="date" name="desde" value="{{ rango_desde or desde.isoformat() }}" max="{{ hoy.isoformat() }}" required></div>
+    <div class="pg-campo"><label for="r-hasta">Hasta</label>
+      <input id="r-hasta" type="date" name="hasta" value="{{ rango_hasta or hasta.isoformat() }}" max="{{ hoy.isoformat() }}" required></div>
+    <div class="pg-campo"><label>&nbsp;</label><button type="submit" class="btn btn-outline">Aplicar rango</button></div>
+  </form>
+  <form method="get" class="pg-filtros" aria-label="Filtros">
+    <input type="hidden" name="p" value="{{ clave if clave != 'rango' else 'rango' }}">
+    {% if clave == 'rango' %}<input type="hidden" name="desde" value="{{ rango_desde }}"><input type="hidden" name="hasta" value="{{ rango_hasta }}">{% endif %}
+    <div class="pg-campo"><label for="f-metodo">Método</label>
+      <select id="f-metodo" name="metodo"><option value="">Todos</option>
+        {% for k, n in P.METODOS.items() %}<option value="{{ k }}" {% if metodo == k %}selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select></div>
+    <div class="pg-campo"><label for="f-estado">Estado</label>
+      <select id="f-estado" name="estado"><option value="">Todos</option>
+        {% for k, n in P.ESTADOS.items() %}<option value="{{ k }}" {% if estado == k %}selected{% endif %}>{{ n }}</option>{% endfor %}
+      </select></div>
+    <div class="pg-campo"><label for="f-cita">Cita</label>
+      <input id="f-cita" name="cita" inputmode="numeric" placeholder="N.º" value="{{ cita }}"></div>
+    <div class="pg-campo"><label>&nbsp;</label><button type="submit" class="btn btn-outline">Filtrar</button></div>
+  </form>
+  {% if error %}<div class="adm-err" role="alert">{{ error }}</div>{% endif %}
+  <p class="pg-note">
+    {{ desde.isoformat() }} — {{ hasta.isoformat() }} · por <strong>fecha del movimiento</strong> (hora de Panamá)
+    {% if registro_desde %} · registro de pagos desde {{ registro_desde }}{% endif %}
+  </p>
+
+  <p class="pg-note" style="margin-top:-6px;">Totales de <strong>todo el periodo filtrado</strong> ({{ t.registros }} movimientos), no solo de esta página.</p>
+  <div class="pg-kpis" style="margin-bottom:24px;">
+    <div class="pg-kpi" data-total-recibido="{{ t.cobrado }}"><b class="oro">{{ P.formatear(t.cobrado) }}</b><span>Recibido</span></div>
+    <div class="pg-kpi" data-total-reembolsos="{{ t.reembolsos }}"><b>{{ P.formatear(t.reembolsos) }}</b><span>Reembolsos</span></div>
+    <div class="pg-kpi" data-total-neto="{{ t.neto }}"><b>{{ P.formatear(t.neto) }}</b><span>Cobrado neto</span></div>
+    <div class="pg-kpi" data-total-pendientes="{{ t.pendientes }}"><b class="{{ 'alerta' if t.pendientes else '' }}">{{ t.pendientes }}</b><span>Pendientes de verificar</span></div>
+  </div>
+
+  {% if movs %}
+  <p class="pg-note" aria-live="polite">Mostrando {{ primero }}–{{ ultimo }} de {{ t.registros }} · página {{ pagina }} de {{ paginas }} · más recientes primero</p>
+  <div class="pg-mov">
+    {% for m in movs %}
+    <div class="pg-fila {{ m.estado }}" data-pago="{{ m.id }}">
+      <div>
+        <div class="titulo"><a href="{{ url_for('admin_cita', cita_id=m.cita_id) }}#historial">{{ m.cita_nombre or 'Cita' }} · #{{ m.cita_id }}</a>
+          <span class="pg-badge {{ m.estado }}">{{ P.ESTADOS[m.estado] }}</span></div>
+        <div class="detalle">{{ P.TIPOS[m.tipo] }}{% if m.categoria %} ({{ P.CATEGORIAS_REEMBOLSO[m.categoria]|lower }}){% endif %}
+          · {{ P.METODOS[m.metodo] }}{% if m.referencia_externa %} · ref. {{ m.referencia_externa }}{% endif %}
+          · {{ (m.recibido_en or m.creado_en)[:16]|replace('T', ' ') }}
+          · servicio {{ m.cita_fecha }}</div>
+      </div>
+      <div class="monto {{ 'neg' if m.tipo == 'reembolso' else '' }}">{{ '−' if m.tipo == 'reembolso' else '' }}{{ P.formatear(m.monto_centavos) }}</div>
+      <div class="acciones"><a class="pg-link" href="{{ url_for('admin_cita', cita_id=m.cita_id) }}">Ver ficha →</a></div>
+    </div>
+    {% endfor %}
+  </div>
+  {% if paginas > 1 %}
+  <nav class="pg-paginas" aria-label="Páginas">
+    {% if pagina > 1 %}<a class="btn btn-outline" rel="prev" href="{{ url_for('admin_pagos', pagina=pagina - 1, **base_args) }}">← Anterior</a>{% else %}<span></span>{% endif %}
+    <span class="pg-note">Página {{ pagina }} de {{ paginas }}</span>
+    {% if pagina < paginas %}<a class="btn btn-outline" rel="next" href="{{ url_for('admin_pagos', pagina=pagina + 1, **base_args) }}">Siguiente →</a>{% else %}<span></span>{% endif %}
+  </nav>
+  {% endif %}
+  {% else %}
+  <div class="pg-vacio">
+    <h2>Sin movimientos</h2>
+    <p>No hay pagos que coincidan con estos filtros. Los pagos se registran desde la ficha de cada cita.</p>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

@@ -90,6 +90,7 @@ function mostrarToast(msg) {
       }
     });
   }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+  document.documentElement.classList.add('reveal-on');   // UX-01: el CSS oculta solo a partir de aquí
   els.forEach(function(el) { io.observe(el); });
 })();
 

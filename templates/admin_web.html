@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Web pública — Admin NomadCuts{% endblock %}
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab"><div><span class="tag">Web nueva</span><h1>Fichas públicas y portafolio</h1>
+    <p class="sg-nota">Una ficha se publica solo con autorización del profesional y tu aprobación. Cada imagen necesita su autorización
+      (y la del cliente si aparece alguien). Retirar es inmediato. La web nueva está <b data-web-activa="{{ '1' if activa else '0' }}">{{ 'ACTIVA' if activa else 'apagada (WEB_NUEVA=false)' }}</b>.</p></div>
+    <a class="btn btn-outline" href="{{ url_for('admin_avisos') }}">Bandeja de avisos →</a></div>
+  {% if sin_migracion %}<div class="sg-aviso" role="note">Requiere la migración 0016.</div>{% else %}
+  {% if aviso %}<div class="adm-err" role="alert">{{ aviso }}</div>{% endif %}
+  {% if ok %}<div class="sg-aviso ok" role="status">Guardado.</div>{% endif %}
+
+  <section class="sg-sec"><h2>Fichas</h2>
+    {% for p in profs %}{% set f = (perfiles|selectattr('profesional_id', 'equalto', p.id)|list or [none])[0] %}
+    <form method="POST" class="adm-card" style="padding:14px;margin-bottom:12px;" data-perfil="{{ p.id }}" data-estado="{{ f.estado if f else 'sin_ficha' }}">
+      {{ csrf() }}<input type="hidden" name="profesional_id" value="{{ p.id }}">
+      <p><b>{{ p.nombre }}</b> · perfil {{ p.estado }} · ficha: <b>{{ f.estado if f else 'sin ficha' }}</b></p>
+      <div class="row2">
+        <div class="adm-field"><label for="slug-{{ p.id }}">Enlace público (/equipo/…)</label><input id="slug-{{ p.id }}" name="slug" value="{{ f.slug if f else '' }}" pattern="[a-z0-9-]{3,40}" required></div>
+        <div class="adm-field"><label for="nombre_publico-{{ p.id }}">Nombre público</label><input id="nombre_publico-{{ p.id }}" name="nombre_publico" value="{{ f.nombre_publico if f else p.nombre.split()[0] }}" required></div>
+      </div>
+      <div class="adm-field"><label for="descripcion-{{ p.id }}">Descripción</label><textarea id="descripcion-{{ p.id }}" name="descripcion" rows="2">{{ f.descripcion if f else '' }}</textarea></div>
+      <div class="adm-field"><label for="especialidades-{{ p.id }}">Especialidades (separadas por comas)</label><input id="especialidades-{{ p.id }}" name="especialidades" value="{{ f.especialidades if f else '' }}"></div>
+      <label><input type="checkbox" name="autoriza" value="1" {{ 'checked' if f and f.autoriza }}> El profesional autorizó publicar esta ficha</label>
+      <p class="adm-inline" style="gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-outline adm-btn" name="accion" value="perfil">Guardar (vuelve a revisión)</button>
+        {% if f %}<button class="btn btn-primary adm-btn" name="accion" value="aprobar">Aprobar y publicar</button>
+        <button class="btn btn-outline adm-btn" name="accion" value="retirar">Retirar</button>{% endif %}
+      </p>
+      {% if con_niveles %}<p class="adm-inline" style="gap:8px;flex-wrap:wrap;" data-nivel="{{ niveles_de.get(p.id, 'base') }}"><label for="nivel-{{ p.id }}">Nivel de precio</label>
+        <select id="nivel-{{ p.id }}" name="nivel" style="width:auto"><option value="base">Barbero NomadCuts · corte $20, fade $25</option><option value="pro" {{ 'selected' if niveles_de.get(p.id) == 'pro' }}>Barbero Pro · corte $25, fade $30</option></select>
+        <button class="btn btn-outline adm-btn" name="accion" value="nivel" formnovalidate>Guardar nivel</button> <span class="sg-nota">Solo cambia las reservas nuevas.</span></p>{% endif %}
+    </form>
+    {% else %}<p class="sg-nota">Primero crea perfiles de profesionales.</p>{% endfor %}
+  </section>
+
+  <section class="sg-sec"><h2>Portafolio</h2>
+    <form method="POST" enctype="multipart/form-data" class="adm-inline" style="gap:8px;flex-wrap:wrap;">
+      {{ csrf() }}<input type="hidden" name="accion" value="subir">
+      <select name="profesional_id" aria-label="Profesional">{% for p in profs %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</select>
+      <input type="file" name="imagen" accept="image/jpeg,image/png,image/webp" aria-label="Imagen" required>
+      <input name="descripcion" placeholder="Descripción (texto alternativo)" aria-label="Descripción">
+      <button class="btn btn-outline adm-btn">Subir (queda pendiente)</button>
+    </form>
+    <p class="sg-nota">Los archivos se guardan en una carpeta local (PORTAFOLIO_DIR). No subas fotos de clientes sin su autorización.</p>
+    <div style="overflow-x:auto;"><table class="sg-tabla"><thead><tr><th>#</th><th>Profesional</th><th>Descripción</th><th>Autorizaciones</th><th>Estado</th><th></th></tr></thead><tbody>
+    {% for i in imagenes %}
+    <tr data-imagen="{{ i.id }}" data-estado="{{ i.estado }}"><td><img src="{{ url_for('admin_web_foto', img_id=i.id) }}" alt="Imagen {{ i.id }}" width="72" height="72" loading="lazy" style="object-fit:cover;border-radius:8px;">{% if fotos.get(i.profesional_id) == i.id %}<br><b data-foto-perfil>Foto de perfil</b>{% endif %}</td><td>{{ (profs|selectattr('id', 'equalto', i.profesional_id)|first).nombre if profs }}</td><td>{{ i.descripcion }}</td>
+      <td><form method="POST" class="adm-inline" style="gap:6px;flex-wrap:wrap;">{{ csrf() }}<input type="hidden" name="accion" value="autorizar"><input type="hidden" name="imagen_id" value="{{ i.id }}">
+        <label><input type="checkbox" name="autoriza_profesional" value="1" {{ 'checked' if i.autoriza_profesional }}> profesional</label>
+        <label><input type="checkbox" name="aparece_cliente" value="1" {{ 'checked' if i.aparece_cliente }}> aparece un cliente</label>
+        <label><input type="checkbox" name="autoriza_cliente" value="1" {{ 'checked' if i.autoriza_cliente }}> cliente autorizó</label>
+        <input name="nota" value="{{ i.autorizacion_nota }}" placeholder="Cómo se obtuvo" aria-label="Nota de autorización"><button class="btn btn-outline adm-btn">Guardar</button></form></td>
+      <td>{{ i.estado }}</td>
+      <td><form method="POST" class="adm-inline">{{ csrf() }}<input type="hidden" name="imagen_id" value="{{ i.id }}">
+        {% if i.estado != 'publicada' %}<button class="btn btn-primary adm-btn" name="accion" value="publicar">Publicar</button>{% endif %}
+        {% if i.estado != 'retirada' %}<button class="btn btn-outline adm-btn" name="accion" value="retirar_imagen">Retirar</button>{% endif %}
+        {% if fotos.get(i.profesional_id) != i.id %}<button class="btn btn-outline adm-btn" name="accion" value="foto_perfil">Usar como foto de perfil</button>{% endif %}</form></td></tr>
+    {% else %}<tr><td colspan="6" class="sg-nota">Sin imágenes todavía. Las fichas muestran un estado vacío cuidado.</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

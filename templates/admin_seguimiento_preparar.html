@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Preparar WhatsApp — Admin NomadCuts{% endblock %}
+
+{% block content %}
+{% include '_seguimiento_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab">
+    <div>
+      <span class="tag">Seguimiento · {{ f.tel_bonito }}</span>
+      <h1>{{ f.nombre or 'Cliente sin nombre' }}</h1>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('admin_seguimiento') }}">← Lista</a>
+  </div>
+
+  {% if aviso %}<div class="sg-aviso" role="status">{{ aviso }}</div>{% endif %}
+  {% if not disponible %}<div class="sg-aviso" role="note">{{ S.MENSAJES.sin_migracion }}</div>{% endif %}
+
+  <p class="sg-datos" style="margin-bottom:18px;">
+    <span>Último servicio: <b>{{ f.servicio or 'Servicio' }}</b> · {{ f.ultima_visita }}</span>
+    <span><b>{{ f.dias }}</b> días</span>
+    <span>Último contacto: <b>{{ f.ultimo_contacto[:10] if f.ultimo_contacto else 'nunca' }}</b></span>
+  </p>
+
+  {% if f.autorizacion != 'acepta' %}
+  <!-- Paso previo: la autorización no se infiere de una reserva -->
+  <section class="sg-sec" id="preferencia" style="border-top:0;margin-top:0;padding-top:0;" data-paso="preferencia">
+    <div class="sg-paso">Antes de escribir</div>
+    <h2>¿Consta que acepta mensajes de seguimiento?</h2>
+    <p class="sg-nota">Una reserva no equivale a autorización para mensajes comerciales. Registra lo que el cliente
+      te dijo; queda en su historial con fecha y responsable.</p>
+    {% if disponible %}
+    <div class="sg-botones" style="margin-top:12px;">
+      <form method="POST" action="{{ url_for('seguimiento_preferencia', tel=f.tel) }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="valor" value="acepta">
+        <input type="hidden" name="volver" value="{{ url_for('preparar_seguimiento', tel=f.tel) }}">
+        <button class="btn btn-primary">Sí, acepta mensajes</button>
+      </form>
+      <form method="POST" action="{{ url_for('seguimiento_preferencia', tel=f.tel) }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="valor" value="no_contactar">
+        <input type="hidden" name="volver" value="{{ url_for('admin_cliente', tel=f.tel) }}#seguimiento">
+        <button class="btn btn-outline">No contactar</button>
+      </form>
+      <a class="btn btn-outline" href="{{ url_for('admin_cliente', tel=f.tel) }}#seguimiento">Revisar ficha</a>
+    </div>
+    {% endif %}
+  </section>
+  {% else %}
+  <section data-paso="borrador">
+    <div class="sg-paso">1 · Revisa el borrador</div>
+    <div class="sg-form">
+      <p class="sg-nota" id="sg-ayuda" style="margin:0;">Puedes editarlo. No se guarda: solo sirve para abrir WhatsApp o copiarlo.</p>
+      <textarea id="sg-texto" maxlength="1000" aria-label="Borrador del mensaje" aria-describedby="sg-ayuda">{{ texto }}</textarea>
+      <div class="sg-botones">
+        <button type="button" id="sg-abrir" class="btn btn-outline" data-verificar="{{ verificar }}">Abrir WhatsApp</button>
+        <button type="button" class="btn btn-outline" id="sg-copiar">Copiar texto</button>
+        <a class="btn btn-outline" href="{{ url_for('admin_seguimiento') }}">Cerrar sin registrar</a>
+      </div>
+      <p class="sg-nota" id="sg-estado" aria-live="polite">Abrir, copiar o cerrar no registra nada.</p>
+    </div>
+
+    <div class="sg-sec">
+      <div class="sg-paso">2 · Solo si ya lo enviaste</div>
+      {% if disponible %}
+      <form method="POST" action="{{ url_for('seguimiento_enviado', tel=f.tel) }}" id="sg-confirmar" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="ciclo" value="{{ f.ultima_visita }}">
+        <input type="hidden" name="clave" value="{{ clave }}">
+        <button class="btn btn-primary">Ya envié el mensaje</button>
+      </form>
+      <p class="sg-nota" style="margin-top:8px;">Registra el contacto de este ciclo (fecha, hora y responsable). Si te
+        equivocas, puedes anularlo con motivo desde la ficha del cliente.</p>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+<script>
+  (function () {
+    var t = document.getElementById('sg-texto'), a = document.getElementById('sg-abrir'),
+        e = document.getElementById('sg-estado'), c = document.getElementById('sg-copiar'),
+        form = document.getElementById('sg-confirmar');
+    // 01D.1 · Antes de salir, el servidor revalida (otra pestaña pudo marcar «No contactar», posponer,
+    // registrar el envío o crear una cita). El texto solo viaja a WhatsApp, nunca a URLs internas.
+    // 02A · Si el navegador bloquea la ventana, se informa y se permite reintentar (cada intento verifica
+    // de nuevo). Si se revoca el permiso, se cierra la ventana provisional y se bloquean abrir, copiar y
+    // confirmar, conservando la advertencia. Nada de esto registra un envío.
+    var revocado = false;
+    function bloquear(r) {
+      revocado = true;
+      e.textContent = 'No se abrió WhatsApp: ' + r.mensaje;
+      e.setAttribute('data-bloqueado', r.motivo);
+      a.disabled = true; if (c) c.disabled = true;
+      if (form) form.querySelector('button').disabled = true;
+    }
+    if (t && a) a.addEventListener('click', function () {
+      if (revocado) return;
+      var w = window.open('', '_blank');                         // abierta en el gesto del usuario
+      a.disabled = true; e.textContent = 'Comprobando…';
+      fetch(a.dataset.verificar, {credentials: 'same-origin', cache: 'no-store'})
+        .then(function (r) { return r.json(); })
+        .then(function (r) {
+          if (!r.ok) { if (w) w.close(); bloquear(r); return; }
+          a.disabled = false;
+          if (!w) {
+            e.textContent = 'El navegador bloqueó la ventana de WhatsApp. Permite ventanas emergentes y vuelve a ' +
+                            'pulsar «Abrir WhatsApp» (se comprobará de nuevo). Aún no se registró ningún envío.';
+            return;
+          }
+          w.opener = null; w.location = r.destino + '?text=' + encodeURIComponent(t.value);
+          e.textContent = 'WhatsApp abierto. Aún no se registró ningún envío.';
+        })
+        .catch(function () { if (w) w.close(); a.disabled = false; e.textContent = 'No se pudo comprobar. Inténtalo de nuevo.'; });
+    });
+    if (c && t) c.addEventListener('click', function () {
+      if (revocado) return;
+      (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).then(
+        function () { e.textContent = 'Texto copiado. Aún no se registró ningún envío.'; },
+        function () { t.select(); e.textContent = 'Selecciona y copia el texto. Aún no se registró ningún envío.'; });
+    });
+    if (form) form.addEventListener('submit', function () {      // evita el doble envío accidental
+      var b = form.querySelector('button'); setTimeout(function () { b.disabled = true; }, 0);
+    });
+  })();
+</script>
+{% endblock %}

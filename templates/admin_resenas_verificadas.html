@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Reseñas verificadas — Admin NomadCuts{% endblock %}
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab"><div><span class="tag">Calidad</span><h1>Reseñas verificadas</h1>
+    <p class="sg-nota">Una por cita completada. Ninguna se publica sin moderación.</p></div>
+    <a class="btn btn-outline" href="{{ url_for('admin') }}">← Panel</a></div>
+  {% if not disponible %}<div class="sg-aviso" role="note">Requiere la migración 0014.</div>{% else %}
+  {% if error %}<div class="adm-err" role="alert">{{ error }}</div>{% endif %}
+  {% if ok %}<div class="sg-aviso ok" role="status">Moderación guardada.</div>{% endif %}
+  {% for r in lista %}<div class="pr-caja" data-resena="{{ r.id }}" data-estado="{{ r.estado }}" style="margin-bottom:10px;">
+    <p>{{ '★' * r.estrellas }}{{ '☆' * (5 - r.estrellas) }} · <a href="{{ url_for('admin_cita', cita_id=r.cita_id) }}">cita #{{ r.cita_id }}</a> · {{ r.nombre_publico or 'Cliente verificado' }} · {{ r.estado }}</p>
+    {% if r.comentario %}<p>«{{ r.comentario }}»</p>{% endif %}
+    {% if r.estado == 'pendiente' %}<div class="sg-botones">
+      <form method="POST">{{ csrf() }}<input type="hidden" name="resena_id" value="{{ r.id }}"><input type="hidden" name="estado" value="publicada"><button class="btn btn-primary adm-btn">Publicar</button></form>
+      <form method="POST" class="sg-botones">{{ csrf() }}<input type="hidden" name="resena_id" value="{{ r.id }}"><input type="hidden" name="estado" value="rechazada"><input name="motivo" required maxlength="200" placeholder="Motivo" aria-label="Motivo del rechazo"><button class="btn btn-outline adm-btn">Rechazar</button></form>
+    </div>{% elif r.motivo %}<p class="sg-nota">{{ r.motivo }}</p>{% endif %}
+  </div>{% else %}<p class="sg-nota">Sin reseñas todavía.</p>{% endfor %}
+  {% endif %}
+</div>
+{% endblock %}

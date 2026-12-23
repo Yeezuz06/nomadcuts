@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Profesionales — Admin NomadCuts{% endblock %}
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab">
+    <div>
+      <span class="tag">Panel · Profesionales</span>
+      <h1>Profesionales</h1>
+    </div>
+    {% if activo %}
+    <div class="sg-botones">
+      {% if con_solicitudes %}<a class="btn {{ 'btn-primary' if solicitudes else 'btn-outline' }}" href="{{ url_for('admin_solicitudes') }}" data-solicitudes="{{ solicitudes }}">Solicitudes de barberos{{ ' (' ~ solicitudes ~ ')' if solicitudes }} →</a>{% endif %}
+      <a class="btn btn-outline" href="{{ url_for('admin_asignaciones') }}">Asignaciones →</a>
+      <a class="btn btn-outline" href="{{ url_for('admin_profesionales_resumen') }}">Resumen del piloto →</a>
+      <a class="btn btn-outline" href="{{ url_for('admin_logistica') }}">Zonas y agenda →</a>
+      <a class="btn btn-outline" href="{{ url_for('admin_liquidaciones') }}">Liquidaciones →</a>
+      <a class="btn btn-outline" href="{{ url_for('admin_resenas_verificadas') }}">Reseñas →</a>
+      <a class="btn btn-outline" href="{{ url_for('admin_tablero_integral') }}">Tablero →</a>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if not activo %}
+  {% if error %}<div class="adm-err" role="alert" data-bloqueado>{{ error }}</div>{% endif %}
+  <div class="sg-aviso" role="note">{{ P.MENSAJES.piloto_inactivo if P.disponible(db) else P.MENSAJES.sin_migracion }}
+    La agenda y el resto del panel funcionan como antes.</div>
+  {% else %}
+  {% if error %}<div class="adm-err" role="alert">{{ error }}</div>{% endif %}
+  <p class="adm-hint">Una sola agenda global. Los invitados empiezan en evaluación y solo los habilitados pueden recibir
+    propuestas. Zonas y contacto son de uso interno; nunca se comparten datos del cliente.</p>
+
+  {% if lista %}
+  <div class="sg-lista" data-profesionales="{{ lista|length }}">
+    {% for p in lista %}
+    <div class="sg-item" data-prof="{{ p.id }}" data-estado="{{ p.estado }}">
+      <div>
+        <h3><a href="{{ url_for('admin_profesional', pid=p.id) }}">{{ p.nombre }}</a></h3>
+        <div class="sg-datos">
+          <span class="adm-badge {{ 'gold' if p.rol == 'titular' }}">{{ P.ROLES[p.rol] }}</span>
+          <span class="adm-badge {{ 'red' if p.estado != 'habilitado' }}">{{ P.ESTADOS[p.estado] }}</span>
+          {% if p.especialidad %}<span>{{ p.especialidad }}</span>{% endif %}
+          <span>Servicios: <b>{{ p.servicios_l|join(', ') }}</b></span>
+          {% if p.zonas %}<span>Zonas declaradas: {{ p.zonas }}</span>{% endif %}
+        </div>
+      </div>
+      <a class="btn btn-outline adm-btn" href="{{ url_for('admin_profesional', pid=p.id) }}">Ver perfil</a>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="sg-vacio" style="margin-bottom:24px;">Aún no hay perfiles. Empieza por el titular (tú) y luego añade a la
+    primera persona invitada.</div>
+  {% endif %}
+
+  <details class="sg-sec" {% if error or not lista %}open{% endif %} id="nuevo">
+    <summary style="cursor:pointer;font-weight:600;">Añadir perfil</summary>
+    <form method="POST" class="adm-form" style="margin-top:14px;">
+      {{ csrf() }}
+      <div class="row2">
+        <div class="adm-field"><label for="nombre">Nombre</label>
+          <input id="nombre" name="nombre" required minlength="2" maxlength="80" value="{{ f.nombre or '' }}"></div>
+        <div class="adm-field"><label for="rol">Rol</label>
+          <select id="rol" name="rol">
+            <option value="invitado" {{ 'selected' if f.rol != 'titular' }}>Invitado (empieza en evaluación)</option>
+            {% if not t %}<option value="titular" {{ 'selected' if f.rol == 'titular' }}>Titular</option>{% endif %}
+          </select></div>
+      </div>
+      <div class="adm-field"><label for="especialidad">Especialidad</label>
+        <input id="especialidad" name="especialidad" maxlength="80" value="{{ f.especialidad or '' }}"></div>
+      <div class="adm-field"><label>Servicios habilitados (catálogo actual)</label>
+        <div class="pr-chk">{% for s in P.CATALOGO %}<label><input type="checkbox" name="servicios" value="{{ s }}"
+          {{ 'checked' if s in (f.servicios or []) }}> {{ s }}</label>{% endfor %}</div></div>
+      <div class="adm-field"><label for="zonas">Zonas declaradas</label>
+        <input id="zonas" name="zonas" maxlength="200" value="{{ f.zonas or '' }}" placeholder="Ej.: San Francisco, Obarrio"></div>
+      <div class="adm-field"><label for="contacto">Contacto interno (opcional)</label>
+        <input id="contacto" name="contacto" maxlength="120" value="{{ f.contacto or '' }}"></div>
+      <div><button class="btn btn-primary">Guardar perfil</button></div>
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% endblock %}

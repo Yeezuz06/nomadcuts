@@ -1,0 +1,89 @@
+{# 02B · estilos del portal del profesional (móvil primero; misma paleta y tipografía de NomadCuts) #}
+<style>
+  .po-wrap { max-width: 720px; margin: 0 auto; padding: 96px 18px 64px; }
+  .po-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-bottom: 18px; flex-wrap: wrap; }
+  .po-cab h1 { font-family: var(--font-d); font-size: 30px; font-weight: 400; margin: 4px 0 0; }
+  .po-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--border); margin-bottom: 20px; }
+  .po-tabs a { padding: 12px 8px; text-align: center; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-decoration: none; }
+  .po-tabs a + a { border-left: 1px solid var(--border); }
+  .po-tabs a[aria-current="page"] { color: var(--gold); background: var(--bg-2); }
+  .po-card { background: var(--bg-2); border: 1px solid var(--border); padding: 18px; margin-bottom: 14px; overflow-wrap: anywhere; }
+  .po-card h2 { font-family: var(--font-d); font-size: 22px; font-weight: 400; margin: 0 0 6px; }
+  .po-dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; font-size: 15px; margin: 10px 0 14px; }
+  .po-dl dt { color: var(--muted); }
+  .po-dl dd { margin: 0; }
+  .po-estado { display: inline-block; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; padding: 4px 8px; border: 1px solid var(--border); }
+  .po-estado.espera { color: var(--gold); border-color: var(--gold); }
+  .po-estado.firme { color: #6FCF97; border-color: #2F6B4A; }
+  .po-estado.alerta { color: #FF8A8A; border-color: #5A1A1A; }
+  .po-form { display: grid; gap: 10px; margin-top: 10px; }
+  .po-form select, .po-form input[type=text], .po-form input[type=password] { background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 12px; font: inherit; width: 100%; }
+  .po-chk { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; }
+  .po-chk input { margin-top: 4px; width: 18px; height: 18px; }
+  .po-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+  .po-btns .btn { flex: 1 1 160px; justify-content: center; }
+  .po-vacio { color: var(--muted); text-align: center; padding: 28px 12px; border: 1px dashed var(--border); }
+  .po-msg { padding: 12px 14px; margin-bottom: 16px; border: 1px solid var(--border); border-left: 3px solid var(--gold); background: var(--bg-2); font-size: 14px; }
+  .po-msg.err { border-left-color: #FF6B6B; }
+  .po-nota { color: var(--muted); font-size: 13px; line-height: 1.5; }
+  /* UX-02: horario semanal en dos columnas en escritorio; salto a ausencias solo en móvil */
+  .po-semana { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  @media (min-width: 900px) { .po-semana { grid-template-columns: 1fr 1fr; } .po-solo-movil { display: none; } }
+  .po-salto { display: inline-flex; align-items: center; min-height: 44px; }
+  #ausencias { scroll-margin-top: 80px; }
+  /* UX-02: casilla a la izquierda, alineada con su texto; toda la fila es pulsable y mide al menos 44 px */
+  .po-casilla { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: center; min-height: 44px;
+                padding: 4px 0; cursor: pointer; text-align: left; }
+  .po-casilla input { width: 20px; height: 20px; margin: 0; accent-color: var(--gold, #c9a24b); }
+  .po-proxima { border-color: var(--gold); }
+  details.po-mas summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-top: 8px; }
+  /* UX-01 · compacto en móvil: la propuesta y su pago quedan en la primera vista */
+  .po-wrap { padding-top: 84px; }
+  .po-cab { align-items: center; margin-bottom: 10px; flex-wrap: nowrap; }
+  .po-cab h1 { font-size: 24px; }
+  .po-quien { color: var(--gold); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+  .po-salir { padding: 8px 14px !important; font-size: 12px !important; min-height: 44px; }
+  .po-tabs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto; margin-bottom: 14px; }
+  .po-tabs a { padding: 12px 2px; font-size: 11px; letter-spacing: .04em; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+  .po-cuando { font-size: 17px; font-weight: 600; margin: 2px 0; }
+  .po-donde { color: var(--muted); margin: 0 0 10px; }
+  .po-pago { background: var(--bg); border: 1px solid var(--border); padding: 12px 14px; margin: 0 0 12px; }
+  .po-pago strong { display: block; font-size: 30px; color: var(--gold); font-weight: 700; line-height: 1.1; }
+  .po-pago span { color: var(--muted); font-size: 13px; }
+  .po-form .btn { min-height: 48px; justify-content: center; }
+  .po-chk { text-transform: none; letter-spacing: normal; font-size: 15px; color: var(--text); }
+  details.po-mas summary { min-height: 44px; display: flex; align-items: center; }
+  .po-abrir { margin-top: 6px; }
+
+  /* UX-02.1 · la agenda del profesional */
+  .po-wrap {--gold:#e7c886;--muted:#bcbcc2;--text:#f7f7f8;--bg-2:#171719;--border:#303034;
+    font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--text);line-height:1.48;}
+  .po-wrap :is(h1,h2) {font-family:inherit;font-weight:650;letter-spacing:-.035em;}
+  .po-wrap :is(.btn,.po-estado,.po-tabs a,.po-casilla,.po-chk,.po-mas summary,.po-form input,legend) {
+    text-transform:none;letter-spacing:normal;font-family:inherit;
+  }
+  .po-wrap .po-tabs {background:#202023;padding:4px;border:0;border-radius:16px;}
+  .po-wrap .po-tabs a {font-weight:550;border:0;border-radius:12px;padding:0; font-size:clamp(12px,3.4vw,14px);}
+  .po-wrap .po-tabs a[aria-current] {background:#39393d;color:white;}
+  .po-wrap .po-card {border-radius:21px;padding:18px;}
+  .po-wrap .po-estado {border-radius:12px;line-height:1.35;margin-bottom:8px;font-size:13px;}
+  .po-wrap .po-estado.firme {background:#142b22;color:#99e6bd;border:0;}
+  .po-wrap .po-pago,.nc-neto {padding:14px 16px;border-radius:15px;background:#242426;border:0;}
+  .nc-neto,.nc-pasos {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:14px 0;color:var(--muted);font-size:14px;}
+  .nc-neto strong {color:var(--gold);font-size:22px;letter-spacing:-.03em;}
+  .nc-pasos strong {color:var(--text);font-size:16px;}
+  .nc-pasos progress {accent-color:var(--gold);width:100%;height:10px;}
+  .po-wrap .btn {border-radius:13px;min-height:46px;justify-content:center;font-size:15px;font-weight:600;}
+  .po-wrap .po-abrir,.po-wrap .po-form .btn,.po-wrap [data-guardar-revision],.po-wrap #servicio .btn-primary {width:100%;}
+  .po-wrap .po-nota {font-size:14px;}
+  .po-wrap #servicio fieldset {border-radius:14px;min-width:0;}
+  .po-wrap #servicio legend {font-size:15px;font-weight:600;padding:0 6px;}
+  .po-wrap .po-casilla,.po-wrap .po-chk {font-size:15px;line-height:1.45;min-height:46px;}
+  .po-wrap :is(input,select) {font-size:16px;border-radius:10px;accent-color:var(--gold);}
+  .po-wrap .po-form :is(select,input[type=text]) {border-radius:12px;min-height:46px;}
+  .po-wrap .po-salir {font-size:14px;}
+  @media(max-width:400px){.po-wrap {padding-inline:13px}.po-wrap .po-card{padding:16px}}
+  .po-saldo { display: block; color: var(--text); text-decoration: none; }
+  .po-form input[type=date], .po-form label > select, .po-form label > input[type=text] { width: 100%; min-height: 44px; margin-top: 4px; }
+  .po-plazo { font-size: 14px; margin: 0 0 8px; }
+</style>

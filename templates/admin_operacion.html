@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Operación — Admin NomadCuts{% endblock %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab">
+    <div><span class="tag">Operación</span><h1>Incidencias, anticipos y tablero operativo</h1>
+      <p class="sg-nota">Cada indicador muestra su numerador, su denominador y qué dato falta. Nada mueve dinero.</p></div>
+    <a class="btn btn-outline" href="{{ url_for('admin_tablero_integral') }}">Tablero de clientes</a>
+  </div>
+  {% if not disponible %}
+  <div class="sg-aviso" role="note">Requiere la migración 0018. Sin ella no cambia nada.</div>
+  {% else %}
+  {% if error %}<div class="sg-aviso" role="alert" data-error>{{ error }}</div>{% endif %}
+  {% if ok %}<div class="sg-aviso" role="status">Decisión registrada.</div>{% endif %}
+
+  {% set nh = incidencias|selectattr('destino_anticipo', 'equalto', 'en_revision')|list|length + vencidos|length %}
+  <nav class="op-nav" aria-label="Partes de Operación"><a href="#hoy">Hoy{% if nh %} <b>{{ nh }}</b>{% endif %}</a><a href="{{ url_for('admin_operacion', ver='saldos', desde=t.desde, hasta=t.hasta) }}#saldos">Saldos{% if conciliar %} <b>{{ conciliar|length }}</b>{% endif %}</a><a href="{{ url_for('admin_operacion', ver='indicadores', desde=t.desde, hasta=t.hasta) }}#indicadores">Indicadores</a></nav>
+
+  <details class="sg-sec op-parte" id="hoy" {{ 'open' if ver == 'hoy' or nh }}><summary>Hoy</summary>
+    <h3 id="t-ant">Anticipos en revisión (decisión humana)</h3>
+    {% set pend = incidencias|selectattr('destino_anticipo', 'equalto', 'en_revision')|list %}
+    {% for i in pend %}
+    <form method="POST" class="sg-form" data-revisar="{{ i.id }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="inc_id" value="{{ i.id }}">
+      <p><a href="{{ url_for('admin_cita', cita_id=i.cita_id) }}">Cita #{{ i.cita_id }}</a> · {{ OP.TIPOS[i.tipo] }} por {{ OP.PARTES[i.parte]|lower }} · {{ i.motivo }}</p>
+      <label>Destino <select name="destino">{% for k, v in OP.DESTINOS.items() if k not in ('en_revision', 'sin_anticipo') %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label>Resolución <input name="resolucion" required maxlength="500"></label>
+      <button class="btn btn-outline">Registrar decisión</button>
+    </form>
+    {% else %}<p class="sg-nota">No hay anticipos pendientes de revisión.</p>{% endfor %}
+    <p class="sg-nota">Registrar «reembolso» o «crédito» no devuelve dinero: el movimiento se registra aparte en la ficha de pagos, con su comprobante.</p>
+
+    <h3>Relevos con la hora del candidato retenida y vencida</h3>
+    {% for v in vencidos %}
+    <form method="POST" class="sg-form" data-candidato-vencido="{{ v.cita_id }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="liberar_candidato">
+      <input type="hidden" name="cita_id" value="{{ v.cita_id }}">
+      <p><a href="{{ url_for('admin_cita', cita_id=v.cita_id) }}">Cita #{{ v.cita_id }}</a> · {{ v.fecha }} {{ v.hora }} · candidato {{ v.nombre }} · venció {{ v.expira_en[:16]|replace('T', ' ') }}. El responsable actual y el anticipo no cambian.</p>
+      <button class="btn btn-outline">Liberar la hora del candidato</button>
+    </form>
+    {% else %}<p class="sg-nota">No hay retenciones de relevo vencidas.</p>{% endfor %}
+
+  </details>
+
+  <details class="sg-sec op-parte" id="saldos" {{ 'open' if ver == 'saldos' }}><summary>Saldos</summary>
+    <p class="sg-nota">{{ t.desde }} → {{ t.hasta }}. Los saldos y abonos de cada persona están en su <a href="{{ url_for('admin_profesionales') }}">ficha</a>.</p>
+    <h3 id="piloto">Resumen por prestador, sector y servicio</h3>
+    {% set p = t.piloto %}
+    {% if p.filas %}<table class="adm-tabla nc-apilable" data-resumen-piloto><thead><tr><th>Prestador</th><th>Sector · servicio</th><th>Completadas</th><th>Comisión generada</th><th>Cobrada</th><th>Pendiente</th><th>Costes</th><th>Margen</th></tr></thead><tbody>
+      {% for g in p.filas %}<tr data-tipo="{{ g.tipo }}"><td data-l="Prestador">{{ g.nombre }}</td><td data-l="Sector · servicio">{{ g.sector }} · {{ g.servicio }}</td><td data-l="Completadas">{{ g.n }}</td>
+        <td data-l="Comisión generada">{{ 'No aplica' if g.tipo == 'titular' else f(g.generada) }}</td><td data-l="Cobrada">{{ '—' if g.tipo == 'titular' else f(g.cobrada) }}</td><td data-l="Pendiente">{{ '—' if g.tipo == 'titular' else f(g.pendiente) }}</td><td data-l="Costes">{{ f(g.costes) }}</td>
+        <td data-l="Margen">{% if g.tipo == 'titular' %}Aparte{% elif g.margen is not none %}{{ f(g.margen) }}{% else %}Incompleto · {{ g.incompletas }} cita(s){% endif %}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p class="sg-nota">Aún sin servicios completados en el periodo.</p>{% endif %}
+    <p class="sg-nota">Intentos sin servicio: {{ p.fallidos.intentos }} · costes registrados {{ f(p.fallidos.costes) }} ({{ p.fallidos.con_coste }} con dato). Un abono cumple una comisión existente; no es otra venta.</p>
+    {% if p.consultas %}<p data-consultas>Consultas sin cobertura: {% for q in p.consultas %}{{ q.sector or 'sector desconocido' }} ({{ q.n }}){{ ' · ' if not loop.last }}{% endfor %}</p>{% endif %}
+    <p><a class="btn btn-outline adm-btn" href="{{ url_for('admin_operacion_csv', desde=t.desde, hasta=t.hasta) }}">Descargar resumen (CSV)</a></p>
+    <h3>Citas por conciliar antes de liquidar</h3>
+    {% for x in conciliar %}
+    <form method="POST" class="sg-form" data-conciliar="{{ x.cita_id }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="conciliar">
+      <input type="hidden" name="cita_id" value="{{ x.cita_id }}"><input type="hidden" name="profesional_id" value="{{ x.profesional_id }}">
+      <p><a href="{{ url_for('admin_cita', cita_id=x.cita_id) }}">Cita #{{ x.cita_id }}</a> · {{ x.fecha }} · {{ x.nombre }} · {{ x.motivo_txt }}</p>
+      <label>% acordado (vacío = por definir) <input name="porcentaje" inputmode="decimal" maxlength="6"></label>
+      <label>Destino del recargo de zona acreditado <select name="recargo_destino"><option value="">No acreditado</option><option value="plataforma">NomadCuts</option><option value="profesional">El profesional</option></select></label>
+      <label>Motivo <input name="motivo" required maxlength="300"></label>
+      <label>Evidencia revisada <input name="evidencia" required maxlength="300"></label>
+      <button class="btn btn-outline">Conciliar</button>
+    </form>
+    {% else %}<p class="sg-nota">No hay citas por conciliar.</p>{% endfor %}
+    {% if costes %}
+    <h3>Registrar un coste (opcional)</h3>
+    <form method="POST" class="sg-form" data-coste>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="coste">
+      <label>Cita # <input name="cita_id" inputmode="numeric" required maxlength="10"></label>
+      <label>Concepto <select name="concepto">{% for k, v in OP.CONCEPTOS_COSTE.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}{% if m5 %}{% for k, v in MD.CATEGORIAS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}{% endif %}</select></label>
+      <label>Importe ($0 = confirmado) <input name="monto" inputmode="decimal" {{ 'required' if not m5 }} maxlength="10"></label>
+      {% if m5 %}<label><input type="checkbox" name="no_aplica" value="1"> No aplica a esta cita</label>{% endif %}
+      <label>Nota <input name="nota" maxlength="200"></label>
+      <button class="btn btn-outline">Registrar coste</button>
+    </form>
+    {% endif %}
+    <h3>Excepciones de beneficio registradas</h3>
+    {% if excepciones %}<ul data-excepciones>{% for e in excepciones %}<li>Cita #{{ e.cita_id }} · {{ e.cupon }} · {{ e.motivo }} · {{ e.usuario }} · {{ e.creada_en[:16]|replace('T', ' ') }}</li>{% endfor %}</ul>
+    {% else %}<p class="sg-nota">Sin excepciones.</p>{% endif %}
+  </details>
+
+  <details class="sg-sec op-parte" id="indicadores" {{ 'open' if ver == 'indicadores' }}><summary>Indicadores</summary>
+    <h3 id="t-tab">Tablero operativo · {{ t.desde }} → {{ t.hasta }}</h3>
+    <form method="GET" action="{{ url_for('admin_operacion') }}#indicadores" class="sg-form" aria-label="Periodo"><input type="hidden" name="ver" value="indicadores"><label>Desde <input type="date" name="desde" value="{{ t.desde }}"></label>
+      <label>Hasta <input type="date" name="hasta" value="{{ t.hasta }}"></label><button class="btn btn-outline">Ver</button></form>
+    <table class="adm-tabla" data-tablero-operativo>
+      <tr><th>Indicador</th><th>Valor</th><th>Numerador / denominador</th><th>Falta</th></tr>
+      {% for k, nombre in (('aceptacion', 'Aceptación de propuestas'), ('puntualidad', 'Puntualidad (≤ 10 min)')) %}{% set x = t[k] %}
+      <tr data-ind="{{ k }}"><td>{{ nombre }}</td><td>{{ '%.1f %%'|format(x.valor) if x.valor is not none else '—' }}</td><td>{{ x.numerador }} / {{ x.denominador }}</td><td>{{ x.falta }}</td></tr>
+      {% endfor %}
+      <tr data-ind="demanda"><td>Demanda perdida (sin hueco)</td><td>{{ t.demanda_perdida.total }}</td><td>{{ t.demanda_perdida.total }} intentos / {{ t.demanda_perdida.reservas }} reservas</td><td>{{ t.demanda_perdida.falta }}</td></tr>
+      <tr data-ind="perdida-traslado"><td>· por traslado / por agenda ocupada</td><td>{{ t.demanda_perdida.por_motivo.traslado }} / {{ t.demanda_perdida.por_motivo.ocupado }}</td><td>de {{ t.demanda_perdida.total }} intentos</td><td>{{ t.demanda_perdida.por_motivo.zona_no_cubierta ~ ' por zona sin cobertura · ' if t.demanda_perdida.por_motivo.zona_no_cubierta else '' }}{{ t.demanda_perdida.por_motivo.fuera_de_horario ~ ' fuera de horario' if t.demanda_perdida.por_motivo.fuera_de_horario else '' }}</td></tr>
+      <tr data-ind="servicios"><td>Servicios propios / delegados</td><td>{{ t.servicios.propios }} / {{ t.servicios.delegados }}</td><td>de {{ t.servicios.total }} completados</td><td>{{ t.servicios.sin_responsable ~ ' sin responsable registrado' if t.servicios.sin_responsable else '' }}</td></tr>
+      <tr data-ind="comision"><td>Comisión bruta (simulada)</td><td>{{ f(t.economia.comision_bruta) }}</td><td>{{ t.economia.citas_con_comision }} citas liquidables</td><td>{{ t.economia.citas_bloqueadas ~ ' bloqueadas · ' if t.economia.citas_bloqueadas else '' }}{{ t.economia.falta }}</td></tr>
+      <tr data-ind="margen"><td>Costes / margen</td><td>{{ (f(t.economia.costes) ~ ' / ' ~ (f(t.economia.margen) if t.economia.margen is not none else 'Incompleto')) if t.economia.costes is not none else '—' }}</td><td>{{ t.economia.citas_con_coste ~ ' con coste · ' ~ t.economia.citas_sin_coste ~ ' sin coste' if t.economia.costes is not none else '—' }}</td><td>{{ t.economia.falta }}</td></tr>
+    </table>
+    {% if m5 %}
+    <details class="op-sub" id="regreso" {{ 'open' if ver == 'indicadores' }}><summary>Regreso de clientes · datos de ensayo</summary>
+    <p class="sg-nota">{{ m5.desde }} → {{ m5.corte }}, hora de Panamá, por fecha del servicio. Solicitudes {{ m5.embudo.solicitudes }} → aceptadas por el profesional {{ m5.embudo.aceptadas }} → completadas {{ m5.embudo.completadas }} → cobradas por completo {{ m5.embudo.pagadas }}.{% if m5.sin_pago %} {{ m5.sin_pago }} visita(s) sin dato de pago.{% endif %} Por sector y prestador: tabla anterior.</p>
+    <table class="adm-tabla nc-apilable" data-medicion><thead><tr><th>Indicador</th><th>Valor</th><th>Cantidades</th><th>Cómo se calcula</th></tr></thead><tbody>
+      {% for k, nombre, valor, num, den, formula, falta in MD.filas(m5) %}<tr data-ind5="{{ k }}"><td data-l="Indicador">{{ nombre }}</td><td data-l="Valor"><b>{{ valor }}</b></td><td data-l="Cantidades">{{ num }}{% if den != '' %} / {{ den }}{% endif %}{{ ' · ' ~ falta if falta }}</td><td data-l="Cómo se calcula" class="sg-nota">{{ formula }}</td></tr>{% endfor %}</tbody></table>
+    {% if m5.avisos %}<p data-avisos5>Recordatorios (simulados, no son entregas): {{ m5.avisos.elegibles }} elegibles · {{ m5.avisos.preparados }} preparados · {{ m5.avisos.simulados }} simulados · {{ m5.avisos.invalidados }} invalidados.{% if m5.avisos.omitidos %} Omitidos: {% for k, n in m5.avisos.omitidos.items() %}{{ motivos5[k] }} ({{ n }}){{ ' · ' if not loop.last }}{% endfor %}.{% endif %}</p>{% endif %}
+    {% for titulo, datos in (('Qué faltaba al empezar', m5.causas), ('Pasos añadidos después', m5.pasos)) if datos %}<p class="sg-nota">{{ titulo }}: {% for k, n in datos.items() %}{{ k|replace('_', ' ') }} ({{ n }}){{ ' · ' if not loop.last }}{% endfor %}.</p>{% endfor %}
+    <p class="sg-nota">Costes del margen: {% for k, v in m5.margen.costes.items() %}{{ MD.CATEGORIAS.get(k, 'sin categoría') }} {{ f(v) }}{{ ' · ' if not loop.last }}{% endfor %}.{% if m5.carga.aparte %} Tiempo aparte: {% for k, v in m5.carga.aparte.items() %}{{ MD.TIEMPOS[k]|lower }} {{ v }} min{{ ' · ' if not loop.last }}{% endfor %}.{% endif %}</p>
+    <p><a class="btn btn-outline adm-btn" href="{{ url_for('admin_regreso_csv', desde=m5.desde, hasta=m5.corte) }}">Descargar regreso (CSV)</a></p>
+    </details>
+    <details><summary>Registrar minutos de gestión</summary><form method="POST" class="sg-form" data-tiempo><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="tiempo">
+      <label>Cita # <input name="cita_id" inputmode="numeric" required maxlength="10"></label><label>Tipo <select name="motivo">{% for k, v in MD.TIEMPOS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label>Minutos <input name="minutos" inputmode="numeric" required maxlength="4"></label><button class="btn btn-outline">Registrar</button></form></details>
+    {% endif %}
+    <details class="op-sub"><summary>Cancelaciones e inasistencias por parte</summary>
+    <p data-por-parte>{% for p, n in t.incidencias.por_parte.items() %}{{ OP.PARTES[p] }}: {{ n }}{{ ' · ' if not loop.last }}{% endfor %} — de {{ t.incidencias.reservas }} reservas.
+      {% if t.incidencias.sin_parte %}<b>{{ t.incidencias.sin_parte }} cancelada(s) sin parte registrada.</b>{% endif %}</p>
+    </details>
+    <details class="op-sub"><summary>Demanda perdida por zona, hora y motivo</summary>
+    {% if t.demanda_perdida.detalle %}<ul>{% for x in t.demanda_perdida.detalle %}<li>{{ x.zona }} · {{ x.hora }} · {{ x.motivo_txt }}: {{ x.n }}</li>{% endfor %}</ul>
+    {% else %}<p class="sg-nota">Sin intentos perdidos registrados en el periodo.</p>{% endif %}
+    </details>
+    <details class="op-sub"><summary>Capacidad libre por zona y hora (medida en las agendas)</summary>
+    {% if t.capacidad.filas %}
+    <p class="sg-nota">{{ t.capacidad.desde }} → {{ t.capacidad.hasta }} · servicio de referencia: {{ t.capacidad.servicio }}. Huecos = personas aptas con hueco real (disponibilidad, descansos, traslados y cobertura) sumadas en las franjas del periodo.</p>
+    <table class="adm-tabla" data-capacidad><tr><th>Zona</th><th>Hora</th><th>Huecos</th><th>Franjas</th></tr>
+      {% for x in t.capacidad.filas %}<tr><td>{{ x.zona }}</td><td>{{ x.hora }}</td><td>{{ x.huecos }}</td><td>{{ x.franjas }}</td></tr>{% endfor %}</table>
+    {% else %}<p class="sg-nota" data-capacidad-falta>{{ t.capacidad.falta }}</p>{% endif %}
+    <p class="sg-nota">Que no haya intentos perdidos en una franja no prueba que haya capacidad: la capacidad se mide aparte, en las agendas.</p>
+    </details>
+    <details class="op-sub"><summary>Adquisición (cómo nos conoció) — separado del canal de reserva</summary>
+    <div class="sg-dos">
+      {% for clave, nombre in (('adquisicion', 'Cómo nos conoció (primera visita)'), ('canal_reserva', 'Canal en que reservó (servicios)')) %}{% set d = t[clave] %}
+      <div data-dist="{{ clave }}"><b>{{ nombre }}</b> · total {{ d.total }}
+        {% if d.grupos %}<ul>{% for g in d.grupos %}<li>{{ g.grupo }}: {{ g.cantidad }}{% if g.proporcion is not none %} ({{ '%.0f'|format(g.proporcion * 100) }} %){% endif %}</li>{% endfor %}</ul>
+        {% else %}<p class="sg-nota">Sin datos en el periodo.</p>{% endif %}</div>
+      {% endfor %}
+    </div>
+    <p class="sg-nota">«Google» como adquisición no implica que reservara por la web: se muestran por separado. «desconocido» = el cliente no respondió (no se infiere).</p>
+
+    </details>
+  </details>
+  {% endif %}
+</div>
+{% endblock %}

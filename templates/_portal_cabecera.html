@@ -1,0 +1,18 @@
+{# 02B · cabecera común del portal: nombre del perfil, pestañas y salida (también en móvil) #}
+{% include '_portal_estilos.html' %}
+{#- UX-01: cabecera compacta; una sola salida visible (la del portal) y las pestañas en una fila. -#}
+<div class="po-cab">
+  <div><span class="po-quien">{{ cuenta.prof.nombre }}</span><h1>{{ titulo }}</h1></div>
+  <form method="POST" action="{{ url_for('portal_salir') }}" style="margin:0;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-outline po-salir" data-salir>Salir</button></form>
+</div>
+<nav class="po-tabs" aria-label="Secciones del portal">
+  <a href="{{ url_for('portal_propuestas') }}" {% if pestana == 'propuestas' %}aria-current="page"{% endif %}>Propuestas</a>
+  <a href="{{ url_for('portal_agenda') }}" {% if pestana == 'agenda' %}aria-current="page"{% endif %}>Agenda</a>
+  <a href="{{ url_for('portal_disponibilidad') }}" {% if pestana == 'disponibilidad' %}aria-current="page"{% endif %} aria-label="Disponibilidad">Horario</a>
+  {% if saldo_activo %}<a href="{{ url_for('portal_saldo') }}" {% if pestana == 'saldo' %}aria-current="page"{% endif %}>Mi saldo</a>{% endif %}
+  <a href="{{ url_for('portal_resumen') }}" {% if pestana == 'resumen' %}aria-current="page"{% endif %}>Resumen</a>
+</nav>
+{% if saldo_activo and pestana != 'saldo' and (saldo_pendiente or pestana == 'resumen') %}<a class="po-msg po-saldo" href="{{ url_for('portal_saldo') }}" data-aviso-saldo="{{ saldo_pendiente }}">{% if saldo_pendiente %}<strong>Te quedan {{ f(saldo_pendiente) }} por entregar.</strong> Las solicitudes nuevas están en pausa; tu agenda sigue igual.{% else %}Estás al día con tus entregas.{% endif %} <u>Ver mi saldo</u></a>{% endif %}
+{% if aviso %}<div class="po-msg err" role="alert" data-aviso="{{ request.args.get('aviso') }}">{{ aviso }}</div>{% endif %}
+{% if not puede_responder %}<div class="po-msg" role="note" data-perfil-no-activo>{{ PO.MENSAJES.perfil_no_activo }}</div>{% endif %}

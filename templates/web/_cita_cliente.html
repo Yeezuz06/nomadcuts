@@ -1,0 +1,107 @@
+{#- Ficha de UNA cita para su cliente (enlace o cuenta). Solo datos de esta cita; sin notas internas ni contacto. -#}
+<article class="w-tarjeta w-cita" data-cita="{{ c.id }}">
+  {#- UX-01: horario, quién atiende y pago son tres cosas distintas; cada una dice qué falta y quién debe actuar. -#}
+  {% set d = c.desglose %}{% set p = d.cobro %}
+  {% set horario = {'pendiente_pago': 'Pendiente de anticipo', 'por_revisar': 'Solicitud recibida · por confirmar', 'confirmada': 'Horario confirmado', 'completada': 'Servicio completado', 'rechazada': 'Cancelada', 'no_asistio': 'No asistió', 'pendiente': 'Pendiente de anticipo'}.get(c.estado, c.estado) %}
+  {% if c.estado in ('pendiente_pago', 'pendiente') and p.caso in ('anticipo_recibido', 'importe_desconocido', 'verificando', 'cambio_en_revision', 'pago_registrado', 'importe_por_revisar', 'sin_anticipo', 'cubierto') %}{% set horario = 'Solicitud recibida · por confirmar' %}{% endif %}
+  <header class="w-cita-cab"><p class="w-eti" data-horario="{{ c.estado }}">{{ horario }}</p><span class="w-chip w-chip-{{ c.estado }}">#{{ c.id }}</span></header>
+  <h3 class="w-cita-tit">{{ c.servicio }}</h3>
+  <p class="w-cita-cuando"><strong>{{ c.fecha|fecha_legible }} · <span class="nc-hora">{{ c.hora|hora_legible }}</span></strong></p>
+  {% if c.eleccion %}{% include 'web/_eleccion.html' %}{% elif c.abierta %}
+  <p data-profesional="{{ c.profesional.estado }}" {{ 'data-respondida' if c.abierta and c.profesional.estado == 'aceptado' and not c.decision }}><span class="w-dim">Quién te atiende:</span> {% if c.profesional.estado in ('propuesto', 'aceptado', 'rechazado') %}{{ c.profesional.texto }}{% else %}{% if c.profesional.nombre %}{{ c.profesional.nombre }} · {% endif %}{{ c.profesional.texto }}{% endif %}</p>
+  {% elif c.estado == 'completada' and c.profesional.nombre and c.profesional.estado == 'confirmado' %}<p>Atendió · {{ c.profesional.nombre }}</p>
+  {% endif %}
+  {#- UX-02: UNA lectura del cobro (cobro.presentar): lo pactado, lo verificado y lo que falta; los importes van solo en
+      la tabla y el mensaje dice el estado y el siguiente paso, sin repetirlos. -#}
+  <table class="w-desglose" aria-label="Pago de la cita {{ c.id }}" data-modo-pago="{{ p.modo or 'por_revisar' }}" data-caso-cobro="{{ p.caso }}">
+    <tr><th scope="row">Servicio</th><td>{{ d.f(d.servicio) }}</td></tr>
+    {% if d.recargo %}<tr><th scope="row">Traslado (zona)</th><td>{{ d.f(d.recargo) }}</td></tr>{% endif %}
+    {% if d.descuento %}<tr><th scope="row">Descuento</th><td>−{{ d.f(d.descuento) }}</td></tr>{% endif %}
+    <tr class="w-total"><th scope="row">Total</th><td>{{ d.f(d.total) if d.total is not none else 'Por revisar' }}</td></tr>
+    {% if p.recibido %}<tr><th scope="row">Pagado (verificado)</th><td data-recibido="{{ p.recibido }}">{{ d.f(p.recibido) }}</td></tr>{% endif %}
+    {% if p.por_verificar %}<tr><th scope="row">{{ 'Anticipo en verificación' if p.caso == 'verificando' and p.por_verificar == p.falta_anticipo and p.depositos_pendientes == p.por_verificar else 'En verificación' }}</th><td>{{ d.f(p.por_verificar) }}</td></tr>
+    {% if p.pactado and p.abierta %}<tr><th scope="row">Anticipo acordado</th><td data-anticipo-previsto>{{ d.f(p.pactado) }}</td></tr>{% endif %}
+    {% elif p.falta_anticipo %}<tr><th scope="row">{{ 'Falta de anticipo' if p.recibido else 'Anticipo pendiente' }}</th><td data-anticipo-previsto>{{ d.f(p.falta_anticipo) }}</td></tr>{% endif %}
+    {% if p.caso == 'importe_desconocido' %}<tr><th scope="row">Anticipo</th><td data-anticipo-desconocido>Por confirmar</td></tr>{% endif %}
+    {% if p.caso != 'cubierto' %}
+    {% if p.al_terminar is not none %}<tr><th scope="row">{{ 'Al terminar' if p.abierta else 'Saldo por pagar' }}</th><td data-saldo="{{ p.al_terminar }}">{{ d.f(p.al_terminar) }}</td></tr>
+    {% else %}<tr><th scope="row">Saldo</th><td data-saldo-desconocido>Por revisar</td></tr>{% endif %}
+    {% else %}<tr><th scope="row">Por pagar</th><td data-saldo="0">$0.00</td></tr>{% endif %}
+  </table>
+  <p class="w-cobro-msg" role="status" data-cobro="{{ p.caso }}" {% if p.modo == 'sin_anticipo' and p.abierta %}data-sin-anticipo{% endif %} {% if p.caso == 'verificando' %}data-por-verificar="{{ p.por_verificar }}"{% endif %} {% if p.a_favor %}data-favor="{{ p.a_favor }}"{% endif %}>{{ p.mensaje }}</p>
+  {% if p.accion %}<p class="w-nota" data-siguiente-paso>{{ p.accion }}</p>{% endif %}
+  {% if not p.recibido %}<span hidden data-recibido="0"></span>{% endif %}
+  {% if c.bloqueo %}<p class="w-nota" role="status" data-bloqueo>{{ c.bloqueo }}</p>{% endif %}
+  {% if c.cambio_pendiente %}<p class="w-nota" data-cambio-pendiente>Pediste cambiar a {{ c.cambio_pendiente.fecha|fecha_legible }} · {{ c.cambio_pendiente.hora|hora_legible }}. Tu horario actual se mantiene hasta que NomadCuts lo confirme.</p>{% endif %}
+  {% set dz = c.decision %}
+  {% if dz %}
+  <form method="POST" action="{{ accion_url }}" class="w-acciones" {{ 'data-reconsulta' if dz.tipo == 'reconsulta' }}>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="propuesta_id" value="{{ dz.propuesta_id }}">
+    <input type="hidden" name="vista" value="{{ dz.vista }}">
+    <input type="hidden" name="condiciones" value="{{ dz.condiciones }}">
+    <input type="hidden" name="revision" value="{{ dz.revision }}">
+    {% if dz.tipo == 'reconsulta' %}<p><strong>Cambiaron las condiciones de tu cita.</strong> Confírmanos si siguen bien para ti.</p>{% endif %}
+    <p class="w-pregunta">¿Te atiende {{ dz.nombre }}?</p>
+    <ul class="w-condiciones" data-condiciones>
+      <li>{{ dz.servicio }} · {{ dz.duracion }} min</li><li>{{ dz.fecha|fecha_legible }} · {{ dz.hora|hora_legible }}</li>
+      <li>Zona: {{ dz.zona }}</li><li>Total: {{ dz.total }}</li>
+    </ul>
+    <button class="w-btn w-btn-oro" name="accion" value="acepta">Aceptar a {{ dz.nombre }}</button>
+    <button class="w-btn w-btn-borde" name="accion" value="rechaza">Prefiero otra persona</button>
+    <p class="w-nota">Si prefieres otra persona, conservas tu solicitud{{ ' y lo que pagaste' if p.recibido }} mientras NomadCuts te propone una alternativa.</p>
+  </form>
+  {% endif %}
+  {#- UX-05 · permiso de estilo para ESTA cita y ESTA persona; solo con la cuenta abierta (nunca con el enlace). -#}
+  {% set es = r5.estilos.get(c.id) if r5 else none %}
+  {% if es and c.abierta and (r5.activo or es.estado != 'no_compartido') %}
+  <form method="POST" action="/cuenta/cita/{{ c.id }}/estilo" class="w-estilo-cita" data-estilo-cita="{{ es.estado }}" data-sensible="estilo-{{ c.id }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="cuenta" value="{{ cuenta.id }}">
+    <input type="hidden" name="intencion" value="{{ es.intencion }}">
+    <p>{% if es.estado == 'compartido' %}<strong>Tu estilo está autorizado para {{ es.nombre }}.</strong> {{ 'Puede verlo hasta que termine la cita.' if c.estado == 'confirmada' and c.profesional.estado == 'confirmado' else 'Lo verá cuando la cita esté confirmada y hasta que termine.' }}{% elif es.estado == 'desactualizado' %}<strong>Cambiaste tu ficha.</strong> {{ es.nombre }} ya no ve la anterior ni la nueva.{% else %}Tu estilo es privado. ¿Quieres que {{ es.nombre }} lo vea para esta cita?{% endif %}</p>
+    {% if es.estado != 'compartido' and r5.activo and not es.ambigua %}<details class="w-detalle"><summary>Ver lo que verá</summary><dl class="w-dl">{% for n, v in es.lineas %}<dt>{{ n }}</dt><dd>{{ v }}</dd>{% endfor %}</dl></details>
+    <button class="w-btn w-btn-borde w-btn-sm" name="accion" value="compartir">{{ 'Compartir la versión nueva' if es.estado == 'desactualizado' else 'Compartir mi estilo con ' ~ es.nombre }}</button>{% endif %}
+    {% if es.estado != 'no_compartido' %}<button class="w-enlace" name="accion" value="retirar">Dejar de compartir</button>{% endif %}
+  </form>{% endif %}
+  {% if c.abierta %}
+  <details class="w-detalle"><summary>Solicitar un cambio de horario</summary>
+    <form method="POST" action="{{ accion_url }}" class="w-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="cambio">
+      <label for="cf-{{ c.id }}">Fecha deseada</label><input id="cf-{{ c.id }}" type="date" name="fecha" min="{{ hoy }}" required>
+      <label for="ch-{{ c.id }}">Hora deseada</label><input id="ch-{{ c.id }}" type="time" name="hora" step="1800" required>
+      <label for="cm-{{ c.id }}">Motivo</label><input id="cm-{{ c.id }}" name="motivo" required>
+      <button class="w-btn w-btn-borde">Enviar solicitud</button>
+      <p class="w-nota">Tu horario actual se mantiene hasta que NomadCuts confirme el cambio. Política: cambios sin costo hasta 24 h antes (demo, a confirmar por NomadCuts).</p>
+    </form></details>
+  {% endif %}
+  {% if c.puede_resenar %}
+  <details class="w-detalle" open><summary>Deja tu reseña verificada</summary>
+    <form method="POST" action="{{ accion_url }}" class="w-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="resena">
+      <fieldset class="w-estrellas-campo"><legend>Valoración</legend>{% for i in range(5, 0, -1) %}<label><input type="radio" name="estrellas" value="{{ i }}" {{ 'checked' if i == 5 }}> {{ i }} ★</label>{% endfor %}</fieldset>
+      <label for="rc-{{ c.id }}">Comentario (opcional)</label><textarea id="rc-{{ c.id }}" name="comentario" rows="2"></textarea>
+      <label for="rn-{{ c.id }}">Nombre a mostrar (opcional)</label><input id="rn-{{ c.id }}" name="nombre_publico" placeholder="Ej.: Carlos D.">
+      <button class="w-btn w-btn-oro">Enviar reseña</button>
+      <p class="w-nota">Se publica tras una revisión de NomadCuts. Una reseña por servicio completado.</p>
+    </form></details>
+  {% elif c.resena %}<p class="w-nota" data-resena="{{ c.resena.estado }}">Tu reseña: {{ '★' * c.resena.estrellas }} · {{ {'pendiente': 'en revisión', 'publicada': 'publicada', 'rechazada': 'no publicada'}[c.resena.estado] }}</p>{% endif %}
+  {% if c.favorito %}
+  <form method="POST" action="{{ accion_url }}" class="w-acciones" data-favorito>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="favorito">
+    <input type="hidden" name="profesional_id" value="{{ c.favorito.profesional_id }}">
+    <button class="w-btn w-btn-borde">Guardar a {{ c.favorito.nombre }} como favorito</button>
+  </form>
+  {% endif %}
+  {% for s in c.soporte %}<p class="w-nota" data-soporte="{{ s.estado }}">Caso de soporte ({{ s.tipo }}): {{ {'abierto': 'abierto', 'en_revision': 'en revisión', 'resuelto': 'resuelto'}[s.estado] }}{% if s.resolucion %} · {{ s.resolucion }}{% endif %}</p>{% endfor %}
+  {% if c.puede_soporte %}
+  <details class="w-detalle"><summary>¿Necesitas ayuda con esta cita?</summary>
+    <form method="POST" action="{{ accion_url }}" class="w-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="soporte">
+      <label for="st-{{ c.id }}">Tema</label>
+      <select id="st-{{ c.id }}" name="tipo"><option value="calidad">Calidad del servicio</option><option value="pago">Pago o anticipo</option><option value="conducta">Trato</option><option value="danos">Daños</option><option value="otro">Otro</option></select>
+      <label for="sd-{{ c.id }}">Cuéntanos qué pasó</label><textarea id="sd-{{ c.id }}" name="descripcion" rows="2" required></textarea>
+      <button class="w-btn w-btn-borde">Enviar a NomadCuts</button>
+      <p class="w-nota">Una persona de NomadCuts lo revisa. Las devoluciones nunca se hacen automáticamente.</p>
+    </form></details>
+  {% endif %}
+</article>

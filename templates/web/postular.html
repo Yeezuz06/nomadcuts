@@ -1,0 +1,72 @@
+{% extends "web/base_web.html" %}
+{% block title %}Crea tu perfil de barbero — NomadCuts{% endblock %}
+{% block meta_desc %}¿Eres barbero en Ciudad de Panamá? Crea tu perfil y fotos de tu trabajo para atender a domicilio con NomadCuts.{% endblock %}
+{% macro err(k) %}{% if errores.get(k) %}<span class="w-error" id="e-{{ k }}" role="alert">{{ errores[k] }}</span>{% endif %}{% endmacro %}
+{% block content %}
+<section class="w-sec w-postular">
+{% if enviada %}
+  <div class="w-tarjeta" data-enviada><h1>Recibimos tu solicitud</h1>
+    <p class="w-lead">El equipo de NomadCuts la revisará y te escribirá por WhatsApp.</p>
+    <p class="w-dim">Tu perfil y tus fotos no se publican hasta que terminemos la revisión, que incluye una prueba en persona.</p>
+    <p><a class="w-btn w-btn-borde" href="/">Volver al inicio</a></p></div>
+{% else %}
+  <p class="w-eti">Para barberos</p>
+  <h1>{{ 'Crea tu perfil de barbero' if zonas_perfil else 'Trabaja con nosotros' }}</h1>
+  <p class="w-lead">Cuéntanos quién eres y muéstranos tu trabajo. {% if zonas_perfil %}Al terminar verás tu página como la verán los clientes.{% endif %} Por ahora solo buscamos barberos en Ciudad de Panamá.</p>
+  {% if zonas_perfil %}<p class="w-dim">¿Ya lo creaste? <a href="/portal/entrar">Entra a tu perfil</a></p>{% endif %}
+  <div class="w-tarjeta" data-buscamos><h2>Dónde más te necesitamos</h2>
+    <p>Bella Vista, Vía España, Paitilla, San Francisco, El Dorado, Betania, Condado del Rey y Versalles.</p>
+    <h2>Lo que paga el cliente</h2>
+    <p>{% for v, nombre, precio in servicios %}{{ nombre }} ${{ '%g'|format(precio) }}{{ ' · ' if not loop.last }}{% endfor %}. Es el mismo precio con cualquier barbero.</p>
+    <p class="w-nota">Tú eliges tus zonas y tu horario, y aceptas o rechazas cada solicitud. Puedes seguir con tus clientes de siempre.</p></div>
+  {% if errores %}<p class="w-aviso-error" role="alert" data-errores>{{ errores.get('general') or 'Revisa los campos marcados y vuelve a elegir tus fotos' ~ (' y a escribir tu contraseña' if zonas_perfil else '') ~ ': el navegador no las conserva.' }}</p>{% endif %}
+  <form method="POST" enctype="multipart/form-data" class="w-form" data-postular>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="clave" value="{{ clave }}">
+    <fieldset><legend>1 · Tus datos</legend>
+      <label for="p-nombre">Nombre y apellido</label>
+      <input id="p-nombre" name="nombre" autocomplete="name" maxlength="80" value="{{ f.get('nombre', '') }}" aria-describedby="e-nombre" required>{{ err('nombre') }}
+      <label for="p-tel">WhatsApp</label>
+      <input id="p-tel" name="telefono" type="tel" inputmode="tel" autocomplete="tel" value="{{ f.get('telefono', '') }}" aria-describedby="d-tel e-telefono" required>
+      <span class="w-nota" id="d-tel">Solo lo verá NomadCuts.</span>{{ err('telefono') }}
+      <label for="p-ig">Instagram (opcional)</label>
+      <input id="p-ig" name="instagram" maxlength="80" placeholder="@tuusuario" autocapitalize="none" value="{{ f.get('instagram', '') }}" aria-describedby="e-instagram">{{ err('instagram') }}
+    </fieldset>
+    <fieldset><legend>2 · Tu trabajo</legend>
+      <label for="p-exp">Años de experiencia</label>
+      <input id="p-exp" name="experiencia" type="number" inputmode="numeric" min="0" max="60" value="{{ f.get('experiencia', '') }}" aria-describedby="e-experiencia" required>{{ err('experiencia') }}
+      {% if zonas_perfil %}{% include 'web/_zonas_horario.html' %}{% else %}<label for="p-sec">¿En qué sectores puedes atender?</label>
+      <input id="p-sec" name="sectores" maxlength="200" placeholder="Bella Vista, San Francisco, El Dorado…" value="{{ f.get('sectores', '') }}" aria-describedby="e-sectores" required>{{ err('sectores') }}{% endif %}
+      <div role="group" aria-labelledby="t-serv"><p id="t-serv" class="w-dim">Servicios que haces</p>
+      {% for s in catalogo %}<label class="w-casilla"><input type="checkbox" name="servicios" value="{{ s }}" {{ 'checked' if s in elegidos }}><span>{{ s }}</span></label>{% endfor %}</div>{{ err('servicios') }}
+      <label for="p-esp">Especialidades (opcional, separadas por comas)</label>
+      <input id="p-esp" name="especialidades" maxlength="80" placeholder="Fade, barba con navaja" value="{{ f.get('especialidades', '') }}">
+      <label for="p-des">Preséntate en pocas palabras (opcional)</label>
+      <textarea id="p-des" name="descripcion" rows="3" maxlength="600" aria-describedby="d-des">{{ f.get('descripcion', '') }}</textarea>
+      <span class="w-nota" id="d-des">Los clientes podrán leerlo en tu perfil. No pongas teléfonos ni direcciones.</span>
+    </fieldset>
+    <fieldset><legend>3 · Tus fotos</legend>
+      <label for="p-foto">Foto de perfil</label>
+      <input id="p-foto" type="file" name="foto" accept="image/jpeg,image/png,image/webp" data-fotos="1" aria-describedby="d-foto e-foto" required>
+      <span class="w-nota" id="d-foto">Tu cara, de frente y con buena luz.</span>{{ err('foto') }}
+      <label for="p-trab">Fotos de tus cortes ({{ P.MIN_TRABAJOS }} a {{ P.MAX_TRABAJOS }})</label>
+      <input id="p-trab" type="file" name="trabajos" accept="image/jpeg,image/png,image/webp" multiple data-fotos="{{ P.MAX_TRABAJOS }}" data-minimo="{{ P.MIN_TRABAJOS }}" aria-describedby="d-trab e-trabajos" required>
+      <span class="w-nota" id="d-trab">Solo trabajos hechos por ti. Quitamos la ubicación guardada en cada foto.</span>{{ err('trabajos') }}
+      <div role="radiogroup" aria-labelledby="t-cli"><p id="t-cli" class="w-dim">¿Se reconoce a algún cliente en las fotos?</p>
+        <label class="w-casilla"><input type="radio" name="clientes" value="no" {{ 'checked' if f.get('clientes') == 'no' }} required><span>No</span></label>
+        <label class="w-casilla"><input type="radio" name="clientes" value="con_permiso" {{ 'checked' if f.get('clientes') == 'con_permiso' }}><span>Sí, y me dieron permiso para publicarlas</span></label></div>{{ err('clientes') }}
+    </fieldset>
+    {% if zonas_perfil %}<fieldset><legend>4 · Tu acceso</legend>
+      <p class="w-nota">Entrarás con tu WhatsApp y esta contraseña.</p>
+      <label for="p-cla">Contraseña (10 caracteres o más)</label>
+      <input id="p-cla" type="password" name="contrasena" minlength="10" maxlength="200" autocomplete="new-password" aria-describedby="e-contrasena" required>
+      <label for="p-cla2">Repite la contraseña</label>
+      <input id="p-cla2" type="password" name="contrasena2" minlength="10" maxlength="200" autocomplete="new-password" required>{{ err('contrasena') }}
+    </fieldset>{% endif %}
+    <label class="w-casilla"><input type="checkbox" name="autoriza" value="1" required>
+      <span>Las fotos son mías y autorizo a NomadCuts a revisar mis datos y a publicar mi nombre, mi presentación y mis fotos si me aprueban. Puedo pedir que se retiren.</span></label>{{ err('autoriza') }}
+    <p><button class="w-btn w-btn-oro" data-enviar>{{ 'Crear mi perfil' if zonas_perfil else 'Enviar solicitud' }}</button></p>
+  </form>
+{% endif %}
+</section>
+<script src="{{ url_for('static', filename='js/fotos.js') }}?v={{ pwa_version }}" defer></script>
+{% endblock %}

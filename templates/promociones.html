@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Beneficios y cupones — NomadCuts · Barbería a domicilio en Panamá{% endblock %}
-{% block meta_desc %}Cupón de primera cita, tarjeta de fidelidad con tu 6º corte gratis y programa de referidos. Beneficios NomadCuts, barbería a domicilio en Panamá.{% endblock %}
+{% block meta_desc %}Cupón de primera cita, tarjeta de fidelidad con $5 en tu 6º corte y programa de referidos. Beneficios NomadCuts, barbería a domicilio en Panamá.{% endblock %}
 {% block canonical %}https://nomadcuts.online/promociones{% endblock %}
 
 {% block content %}
@@ -21,9 +21,9 @@
 
     <article class="bn-card" data-reveal style="--d:.05s">
       <span class="ed-label">Tarjeta Nómada</span>
-      <h3>Tu 6º corte es gratis</h3>
-      <p>Cada servicio suma un sello. Al completar 5, el siguiente corte va por nuestra cuenta.</p>
-      <div class="bn-stamps" aria-label="5 sellos y el sexto gratis"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>GRATIS</span></div>
+      <h3>$5 menos en tu 6º corte</h3>
+      <p>Cada servicio suma un sello. Al completar 5, el siguiente lleva $5 de descuento.</p>
+      <div class="bn-stamps" aria-label="5 sellos y $5 de descuento en el sexto"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>−$5</span></div>
     </article>
 
     <article class="bn-card" data-reveal style="--d:.1s">
@@ -55,7 +55,7 @@
     </article>
   </div>
 
-  <p class="bn-terms">Un cupón por cita, no acumulable con otras promociones. Descuentos aplicados sobre el saldo que se paga el día del servicio (el depósito de $5 por Yappy se mantiene).</p>
+  <p class="bn-terms">Un cupón por cita, no acumulable con otras promociones. Los descuentos se aplican al total del servicio. <span data-regla-cobro>{{ regla_cobro }}</span></p>
 </div>
 
 <section class="ed-cta">

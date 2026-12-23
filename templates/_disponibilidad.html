@@ -1,0 +1,39 @@
+{# Integral · O3 · disponibilidad del profesional (horario semanal con descansos, excepciones y cobertura) #}
+{% if disp %}
+<section class="sg-sec" id="disponibilidad">
+  <h2>Disponibilidad</h2>
+  {% if disp.aviso %}<div class="adm-err" role="alert">{{ disp.aviso }}</div>{% endif %}
+  {% if disp.afectadas %}
+  <div class="sg-aviso" role="note" data-citas-afectadas="{{ disp.afectadas|length }}"><b>{{ disp.afectadas|length }} cita(s) futura(s) quedan fuera de esta disponibilidad.</b>
+    No se cancelaron ni se cambió su responsable:
+    {% for a in disp.afectadas %}<a href="{{ url_for('admin_cita', cita_id=a.cita_id) }}">#{{ a.cita_id }} ({{ a.fecha }} {{ a.hora }} · {{ a.motivo }})</a>{% if not loop.last %}, {% endif %}{% endfor %}</div>
+  {% endif %}
+  <form method="POST" action="{{ url_for('admin_disponibilidad', pid=p.id) }}">{{ csrf() }}<input type="hidden" name="accion" value="semana">
+    <div class="sg-scroll" style="overflow-x:auto;"><table class="sg-tabla"><thead><tr><th>Día</th><th>Franja 1</th><th>Franja 2 (tras el descanso)</th></tr></thead><tbody>
+    {% for d in range(7) %}{% set fr = disp.semana[d] %}<tr>
+      <th>{{ disp.DIAS[d] }}</th>
+      {% for n in (1, 2) %}{% set x = fr[n - 1] if fr|length >= n else None %}
+      <td><input type="time" step="1800" name="d{{ d }}_i{{ n }}" value="{{ x.inicio if x else '' }}" aria-label="{{ disp.DIAS[d] }} inicio {{ n }}"> –
+          <input type="time" step="1800" name="d{{ d }}_f{{ n }}" value="{{ x.fin if x else '' }}" aria-label="{{ disp.DIAS[d] }} fin {{ n }}"></td>{% endfor %}
+    </tr>{% endfor %}</tbody></table></div>
+    <button class="btn btn-primary adm-btn" style="margin-top:8px;">Guardar horario semanal</button>
+  </form>
+  <h3 style="margin-top:16px;">Ausencias, vacaciones y bloqueos</h3>
+  <form method="POST" action="{{ url_for('admin_disponibilidad', pid=p.id) }}" class="sg-botones">{{ csrf() }}<input type="hidden" name="accion" value="excepcion">
+    <select name="tipo" aria-label="Tipo">{% for k, v in disp.TIPOS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    <input type="date" name="desde" required aria-label="Desde"><input type="date" name="hasta" aria-label="Hasta">
+    <input type="time" step="1800" name="inicio" aria-label="Hora inicio (bloqueo o extra)"><input type="time" step="1800" name="fin" aria-label="Hora fin (bloqueo o extra)">
+    <input name="motivo" maxlength="200" placeholder="Motivo (interno)" aria-label="Motivo">
+    <button class="btn btn-outline adm-btn">Añadir</button>
+  </form>
+  {% if disp.excepciones %}<ul class="sg-nota">{% for e in disp.excepciones %}<li data-excepcion="{{ e.tipo }}">{{ disp.TIPOS[e.tipo] }} · {{ e.fecha_desde }}{% if e.fecha_hasta != e.fecha_desde %} → {{ e.fecha_hasta }}{% endif %}{% if e.inicio %} · {{ e.inicio }}–{{ e.fin }}{% endif %}{% if e.motivo %} · {{ e.motivo }}{% endif %}
+    <form method="POST" action="{{ url_for('admin_disponibilidad', pid=p.id) }}" style="display:inline;">{{ csrf() }}<input type="hidden" name="accion" value="quitar_excepcion"><input type="hidden" name="exc_id" value="{{ e.id }}"><button class="btn btn-outline adm-btn" style="padding:2px 8px;">Quitar</button></form></li>{% endfor %}</ul>{% endif %}
+  {% if disp.zonas %}
+  <h3 style="margin-top:16px;">Zonas que cubre</h3>
+  <form method="POST" action="{{ url_for('admin_disponibilidad', pid=p.id) }}" class="sg-botones">{{ csrf() }}<input type="hidden" name="accion" value="cobertura">
+    {% for z in disp.zonas %}<label class="sg-nota"><input type="checkbox" name="zona" value="{{ z.id }}" {{ 'checked' if z.id in disp.cobertura }}> {{ z.nombre }}</label>{% endfor %}
+    <button class="btn btn-outline adm-btn">Guardar cobertura</button></form>
+  <p class="sg-nota">Sin zonas marcadas no se excluye a nadie por zona. <a href="{{ url_for('admin_logistica') }}">Zonas y traslados →</a></p>
+  {% endif %}
+</section>
+{% endif %}

@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 
 const WORD = 'NOMADCUTS';
-const FONT = "400 200px Anton, Impact, 'Arial Narrow', sans-serif";
+const FONT = "400 200px Anton, Impact, 'Haettenschweiler', 'Arial Narrow Bold', sans-serif";
 
 // ── Fondo: fotos con transición líquida ────────────────────
 const BG_VERT = /* glsl */`

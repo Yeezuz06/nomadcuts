@@ -14,10 +14,20 @@
       </svg>
     </div>
 
+    {% if sin_cita %}
+    {#- UX-02: sin referencia de la cita no se muestran instrucciones de pago (nada de importes de respaldo). -#}
+    <span class="tag" data-sin-cita>Solicitud</span>
+    <h2 style="margin-bottom:8px;">No encontramos esta solicitud en esta pestaña</h2>
+    <p style="color:var(--muted);margin-bottom:28px;">Si ya enviaste el formulario, revisa el correo o el WhatsApp de NomadCuts. Si no, vuelve a consultar los horarios. No hagas ningún pago hasta que NomadCuts te lo confirme.</p>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+      <a href="{{ url_for('agendar') }}" class="btn btn-primary">Volver a consultar</a>
+      <a href="{{ url_for('inicio') }}" class="btn btn-outline">Volver al inicio</a>
+    </div>
+    {% else %}
     <span class="tag">Solicitud recibida · Cita #{{ cita_id }}</span>
-    <h2 style="margin-bottom:8px;">¡Casi listo, {{ nombre }}!</h2>
-    <p style="color:var(--muted);margin-bottom:28px;">
-      Tu solicitud está pendiente. Realiza el depósito de ${{ "%.2f"|format(deposito) }} por Yappy para confirmar.
+    <h2 style="margin-bottom:8px;">Tu solicitud, {{ nombre }}</h2>
+    <p style="color:var(--muted);margin-bottom:28px;" data-cobro="{{ cobro.caso }}">
+      {% if anticipo %}Tu solicitud está pendiente. Realiza el depósito de <span data-anticipo-efectivo="{{ anticipo }}">{{ anticipo_txt }}</span> por Yappy para confirmar.{% else %}<span {{ 'data-sin-anticipo' if cobro.modo == 'sin_anticipo' }}>{{ cobro.mensaje }}</span>{% if cobro.abierta and cobro.estado != 'confirmada' and cobro.caso in ('sin_anticipo','cubierto') %} NomadCuts confirmará el horario y quién te atiende.{% endif %}{% endif %}
     </p>
 
     <!-- Resumen -->
@@ -25,7 +35,7 @@
       <table>
         <tr>
           <td>Servicio</td>
-          <td>{{ servicio }}</td>
+          <td>{{ servicio.split(' — ')[0] }}</td>
         </tr>
         <tr>
           <td>Fecha</td>
@@ -35,15 +45,18 @@
           <td>Hora</td>
           <td>{{ hora }}</td>
         </tr>
+        {% if cobro.total is not none %}<tr><td>Total</td><td>{{ dinero(cobro.total) }}</td></tr>{% endif %}
+        {% if cobro.abierta and cobro.al_terminar is not none %}<tr><td>Al terminar</td><td>{{ dinero(cobro.al_terminar) }}</td></tr>{% endif %}
       </table>
     </div>
 
+    {% if anticipo %}
     <!-- ══ Botón de Pago Yappy (integración comercial) ══ -->
     {% if yappy_boton_activo %}
     <div style="background:#110D00;border:1px solid #C9A84C;border-radius:var(--radius);padding:24px;margin-bottom:20px;text-align:center;">
-      <p style="color:var(--gold);font-weight:700;margin:0 0 6px;font-size:15px;">💳 Paga de forma segura con Yappy</p>
-      <p style="color:var(--muted);font-size:12px;margin:0 0 16px;">Haz clic en el botón — el monto y la referencia ya están cargados.</p>
-      <button onclick="alert('Redirigiendo a Yappy para pagar ${{ '%.2f'|format(deposito) }}...\n\nReferencia: NomadCuts #{{ cita_id }}')"
+      <p style="color:var(--gold);font-weight:700;margin:0 0 6px;font-size:15px;">💳 Botón de Yappy (simulación)</p>
+      <p style="color:var(--muted);font-size:12px;margin:0 0 16px;">Demostración: este botón no abre Yappy ni procesa ningún pago.</p>
+      <button type="button" data-boton-yappy-simulado onclick="alert('Simulación: aquí se abriría Yappy para pagar {{ anticipo_txt }}.\nNo se procesa ningún pago.\n\nReferencia: NomadCuts #{{ cita_id }}')"
               style="display:inline-flex;align-items:center;gap:10px;background:#00C4FF;
                      border:none;border-radius:50px;padding:14px 32px;cursor:pointer;
                      font-size:16px;font-weight:700;color:#003A52;
@@ -56,10 +69,10 @@
           <path d="M12 20c0-4.4 3.6-8 8-8s8 3.6 8 8-3.6 8-8 8-8-3.6-8-8z" fill="#00C4FF"/>
           <path d="M17 20l2.5 2.5L24 17" stroke="#003A52" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
-        Pagar ${{ "%.2f"|format(deposito) }} con Yappy
+        Pagar {{ anticipo_txt }} con Yappy (simulación)
       </button>
       <p style="color:var(--muted);font-size:11px;margin:14px 0 0;">
-        Procesado de forma segura por Yappy / Banco General
+        Integración de pago no activada en esta versión.
       </p>
     </div>
 
@@ -69,7 +82,7 @@
     {% endif %}
     <!-- ══ Instrucciones Yappy con pasos animados (pago manual) ══ -->
     <div style="background:#110D00;border:1px solid #3A2800;border-radius:var(--radius);padding:24px;margin-bottom:28px;text-align:left;">
-      <p style="color:var(--gold);font-weight:700;margin:0 0 18px;font-size:15px;">💳 Deposita ${{ "%.2f"|format(deposito) }} por Yappy</p>
+      <p style="color:var(--gold);font-weight:700;margin:0 0 18px;font-size:15px;">💳 Deposita {{ anticipo_txt }} por Yappy</p>
 
       <div class="yappy-step" id="ys1">
         <div class="yappy-step-num">1</div>
@@ -101,6 +114,7 @@
         Recibirás un correo de confirmación una vez verifiquemos tu pago.
       </p>
     </div>
+    {% endif %}
 
     <!-- Aviso spam -->
     <div style="background:#0A0A14;border:1px solid #1E1E3A;border-radius:var(--radius);padding:14px 18px;margin-bottom:28px;display:flex;gap:12px;align-items:flex-start;">
@@ -116,6 +130,7 @@
       <a href="{{ url_for('inicio') }}" class="btn btn-outline">Volver al inicio</a>
       <a href="{{ url_for('agendar') }}" class="btn btn-primary">Nueva cita</a>
     </div>
+    {% endif %}
   </div>
 </div>
 

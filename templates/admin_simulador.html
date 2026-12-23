@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Simulador — Admin NomadCuts{% endblock %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<style>.sm-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end;margin-bottom:14px}.sm-campos label{font-size:13px;color:var(--muted)}.sm-campos input:not([type=checkbox]){width:100%;min-height:44px}.sm-cifra b{font-size:24px;color:var(--gold)}</style>
+<div class="container adm-wrap">
+  <div class="sg-cab"><div><span class="tag">Simulación</span><h1>Planes y fidelidad</h1>
+    <p class="sg-nota" data-simulacion>Solo calcula. No guarda, no cobra, no activa suscripciones y no cambia la Tarjeta Nómada actual.</p></div>
+    <a class="btn btn-outline" href="{{ url_for('admin_saldos') }}">← Saldos</a></div>
+  {% if error %}<div class="adm-err" role="alert">{{ error }}</div>{% endif %}
+  <form method="GET">
+  <section class="sg-sec"><h2>Base y Pro</h2>
+    <div class="sm-campos">{% for k, n in (('ticket', 'Precio del servicio ($)'), ('servicios', 'Servicios al mes'), ('base', 'Comisión Base (%)'), ('pro', 'Comisión Pro (%)'), ('cuota', 'Cuota Pro ($/mes)')) %}<label>{{ n }}<input name="{{ k }}" value="{{ v[k] }}" inputmode="decimal"></label>{% endfor %}</div>
+    {% if plan %}<div class="sg-scroll" style="overflow-x:auto;"><table class="sg-tabla" data-planes><thead><tr><th></th><th>Base</th><th>Pro</th></tr></thead><tbody>
+      <tr><th>Por servicio</th><td>{{ f(plan.comision_base) }}</td><td>{{ f(plan.comision_pro) }}</td></tr>
+      <tr><th>Paga el profesional al mes</th><td>{{ f(plan.base) }}</td><td>{{ f(plan.pro) }}</td></tr></tbody></table></div>
+    <p>{% if plan.umbral %}Pro le conviene al profesional desde <b data-umbral>{{ plan.umbral }}</b> servicios.{% else %}Con estas comisiones, Pro nunca le conviene.{% endif %}
+      {% if plan.diferencia > 0 %}NomadCuts ingresa <b data-diferencia>{{ f(plan.diferencia) }}</b> menos con Pro; lo recupera con {{ plan.servicios_extra }} servicio(s) más.{% elif plan.diferencia < 0 %}NomadCuts ingresa {{ f(-plan.diferencia) }} más con Pro.{% endif %}</p>{% endif %}
+    <details><summary>Qué incluiría cada plan</summary><p class="sg-nota"><b>Base:</b> {{ S.BASE|join(', ') }}. <b>Pro añade:</b> {{ S.PRO|join(', ') }}.</p>{% for r in S.REGLAS_PRO %}<p class="sg-nota">{{ r }}</p>{% endfor %}</details>
+  </section>
+  <section class="sg-sec"><h2>Recompensa tras varias visitas</h2>
+    <div class="sm-campos">{% for k, n in (('visitas', 'Visitas pagadas'), ('canje', 'Precio de la visita con premio ($)'), ('credito', 'Crédito ($)'), ('coste', 'Otros costes por visita ($)'), ('coste_titular', 'Tiempo y traslado de Jesús ($)')) %}<label>{{ n }}<input name="{{ k }}" value="{{ v[k] }}" inputmode="decimal"></label>{% endfor %}
+      <label class="pr-chk"><input type="checkbox" name="titular" value="1" {{ 'checked' if titular }}> La atiende Jesús</label></div>
+    {% if ciclos %}<div class="sg-scroll" style="overflow-x:auto;"><table class="sg-tabla" data-ciclos><thead><tr><th></th><th>Sin premio</th><th>Crédito</th><th>Corte gratis</th></tr></thead><tbody>
+      {% for k, n in (('precio_lista', 'Precio de lista'), ('descuento', 'Descuento'), ('paga_cliente', 'Paga el cliente'), ('aporte_plataforma', 'Aporta NomadCuts'), ('recibe_profesional', 'Recibe el profesional'), ('contribucion', 'Queda a NomadCuts en el ciclo')) %}
+      <tr data-fila="{{ k }}"><th>{{ n }}</th>{% for c in ('sin', 'credito', 'gratis') %}<td>{{ f(ciclos[c][k]) }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+    <p class="sg-nota">El profesional recibe lo mismo con o sin premio: el descuento lo pone NomadCuts. La cuota Pro no se suma a un ciclo. El corte gratis aparece como comparación: el premio vigente es de $5.</p>{% endif %}
+  </section>
+  <button class="btn btn-primary adm-btn">Calcular</button></form>
+</div>
+{% endblock %}

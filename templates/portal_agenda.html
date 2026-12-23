@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Mi agenda — Portal NomadCuts{% endblock %}
+{% block content %}
+<div class="po-wrap">
+  {% set titulo = 'Mi agenda' %}{% set pestana = 'agenda' %}
+  {% include '_portal_cabecera.html' %}
+  {% if ok == 'cambios' %}<div class="po-msg" role="status">Gracias: NomadCuts revisará y te confirmará la cita.</div>{% endif %}
+  {% if ok == 'relevo' %}<div class="po-msg" role="status">Aviso enviado. Sigues a cargo hasta que NomadCuts confirme el relevo.</div>{% endif %}
+  {% for c in agenda %}
+  <article class="po-card {{ 'po-proxima' if loop.first }}" data-cita="{{ c.cita_id }}">
+    {% if loop.first %}<span class="tag">Próxima cita</span>{% endif %}
+    <h2><a href="{{ url_for('portal_cita', cita_id=c.cita_id) }}" style="color:inherit;text-decoration:none;">{{ c.servicio }}</a></h2>
+    {% if c.en_revision %}<span class="po-estado alerta" data-en-revision>En revisión por NomadCuts</span>{% else %}<span class="po-estado firme">Asignación confirmada</span>{% endif %}
+    {% if c.reserva != 'Reserva confirmada' %}<span class="po-estado espera" data-reserva-pendiente>{{ c.reserva }}</span>{% endif %}
+    {% if c.relevo %}<span class="po-estado alerta" data-relevo>Relevo solicitado · sigues a cargo</span>{% endif %}
+    <p class="po-cuando">{{ c.fecha_txt }} · {{ c.hora|hora_legible }} <small class="po-nota">(hora de Panamá)</small></p>
+    <p class="po-donde">{{ c.zona or 'Zona por confirmar' }} · {{ c.duracion }} min</p>
+    {% if c.pago_estimado %}<p class="nc-neto">Tu pago estimado · Simulación <strong>{{ 'Por definir' if c.pago_estimado == 'por_definir' else c.pago_estimado }}</strong></p>{% endif %}
+    <a class="btn btn-primary po-abrir" data-abrir-cita href="{{ url_for('portal_cita', cita_id=c.cita_id) }}">Abrir cita</a>
+    {% if c.en_revision %}<p class="po-nota" style="margin:0 0 10px;">NomadCuts está revisando esta cita antes de que la atiendas. Sigues a cargo.</p>{% endif %}
+    {% if c.por_reconfirmar and puede_responder %}
+    <form method="POST" action="{{ url_for('portal_confirmar_cambios', cita_id=c.cita_id) }}" class="po-form" data-confirmar-cambios>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="condiciones" value="{{ c.condiciones }}">
+      {% if c.pago %}<input type="hidden" name="oferta" value="{{ c.pago.oferta }}">
+      <div data-pago-cambio="{{ c.pago.sentido }}">
+        <p style="margin:0;" data-pago-anterior>Tu pago anterior {{ c.pago.anterior }}</p>
+        <p style="margin:0;" data-pago-nuevo><strong>Tu nuevo pago {{ c.pago.nuevo }}</strong>{% if c.pago.sentido %} ({{ c.pago.sentido }}){% endif %}</p>
+        {% if c.pago.nota %}<p class="po-nota" style="margin:0;">Nota: {{ c.pago.nota }}.</p>{% endif %}
+        <p class="po-nota" style="margin:0;">Simulado. Solo ves tu propio pago.</p>
+      </div>{% endif %}
+      <p style="margin:0;">Cambió {{ c.cambios|join(', ') }}. ¿Puedes atenderla con los datos de arriba?</p>
+      <button class="btn btn-primary">Confirmo los nuevos datos</button>
+    </form>
+    {% endif %}
+    {% if not c.relevo and puede_actuar %}
+    <details class="po-mas"><summary>Tengo un imprevisto: pedir relevo</summary>
+      <form method="POST" action="{{ url_for('portal_relevo', cita_id=c.cita_id) }}" class="po-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select name="motivo" required aria-label="Motivo"><option value="">Motivo…</option>
+          {% for k, n in PR.MOTIVOS_RECHAZO.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
+        <input type="text" name="detalle" maxlength="200" placeholder="Detalle (obligatorio si es «Otro»)" aria-label="Detalle">
+        <p class="po-nota" style="margin:0;">No abandones la cita: sigues a cargo hasta que NomadCuts confirme el relevo.</p>
+        <button class="btn btn-outline">Pedir relevo</button>
+      </form>
+    </details>
+    {% endif %}
+  </article>
+  {% else %}
+  <p class="po-vacio" data-vacio>No tienes citas asignadas. Cuando NomadCuts confirme una propuesta aparecerá aquí.</p>
+  {% endfor %}
+  <p class="po-nota">Tú solicitas el cierre. NomadCuts lo valida y coordina el cobro.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Resumen — Portal NomadCuts{% endblock %}
+{% block content %}
+<div class="po-wrap">
+  {% set titulo = 'Resumen' %}{% set pestana = 'resumen' %}
+  {% include '_portal_cabecera.html' %}
+  <article class="po-card">
+    <p class="po-nota" style="margin:0;">Del {{ r.desde.isoformat() }} al {{ r.hasta.isoformat() }} (por fecha del servicio)</p>
+    <p style="font-family:var(--font-d);font-size:48px;color:var(--gold);margin:8px 0 0;" data-completados="{{ r.completados }}">{{ r.completados }}</p>
+    <p style="margin:0;">servicio(s) completado(s) contigo como responsable</p>
+  </article>
+  <form method="GET" class="po-form" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:end;">
+    <label class="po-nota">Desde<input type="date" name="desde" value="{{ r.desde.isoformat() }}" style="width:100%;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--border);padding:10px;"></label>
+    <label class="po-nota">Hasta<input type="date" name="hasta" value="{{ r.hasta.isoformat() }}" style="width:100%;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--border);padding:10px;"></label>
+    <button class="btn btn-outline">Ver</button>
+  </form>
+  <article class="po-card" data-historial>
+    <h2>Tu historial</h2>
+    {% if historial %}<ul class="po-lista">{% for x in historial %}
+      <li data-hist="{{ x.cita_id }}">{{ x.fecha|fecha_legible(true) }} · {{ x.hora|hora_legible }} · {{ x.servicio }}{% if x.estado_pago %} — <span data-remuneracion>{{ x.remuneracion ~ ' · ' if x.remuneracion }}{{ x.estado_pago }}</span>{% endif %}</li>
+    {% endfor %}</ul>{% else %}<p class="po-nota">Sin servicios completados en el periodo.</p>{% endif %}
+  </article>
+  <p class="po-nota">Solo ves tus propios servicios y tu remuneración simulada (nunca se paga ni se transfiere nada desde aquí). «Final» = incluida en una liquidación cerrada.</p>
+  {% if nivel %}<article class="po-card" data-nivel="{{ nivel.nivel or '' }}">
+    <h2>Tus beneficios</h2>
+    <p>Nivel: <b>{{ nivel.nivel or 'Sin nivel todavía' }}</b> · {{ nivel.completados }} servicio(s) completado(s){% if nivel.media %} · {{ nivel.media }} ★ en {{ nivel.resenas }} reseña(s) verificada(s){% endif %}</p>
+    {% if nivel.siguiente %}<p class="po-nota">Siguiente nivel ({{ nivel.siguiente[0] }}): {{ nivel.siguiente[1] }} servicios completados.</p>{% endif %}
+    <p class="po-nota">{{ nivel.formula }} Los beneficios concretos de cada nivel los define NomadCuts.</p>
+  </article>{% endif %}
+</div>
+{% endblock %}

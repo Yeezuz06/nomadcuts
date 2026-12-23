@@ -1,0 +1,33 @@
+{#- UX-03 · con el horario elegido: una opción principal, su motivo y el precio final; las demás, a un toque. -#}
+{% set res = '/reservar?fecha=' ~ r.fecha ~ '&hora=' ~ hora ~ '&' ~ ({'servicio': servicio_v, 'sector': sector_sel.id if sector_sel else 'otro' if sin_sector else '', 'zona_id': '' if sector_sel or sin_sector else (zona_id or '')}|urlencode) ~ ('&rep=' ~ rep if rep else '') %}
+{% set volver = '/disponibilidad?fecha=' ~ r.fecha ~ '&' ~ q3 %}
+<p class="w-nota" data-seleccion>{{ servicio_v.split(' — ')[0] }} · {{ r.fecha|fecha_legible }} · {{ hora|hora_legible }} · {{ sector_sel.etiqueta }} · <a href="{{ volver }}">Cambiar</a></p>
+{% if not el.libre %}
+<div class="w-vacio" data-hora-ocupada><p><strong>Ese horario ya no está disponible.</strong></p><p><a class="w-btn w-btn-oro" href="{{ volver }}">Ver otros horarios</a></p></div>
+{% else %}
+  {% if perfil and not el.elegido %}
+  <div class="w-alerta" data-elegido-no-disponible>
+    <p><strong>{{ perfil.nombre ~ ' tiene otro horario.' if ux05 and proxima else perfil.nombre ~ ' no está disponible a esa hora.' }}</strong>{% if proxima %} Su próximo horario: {{ proxima.fecha|fecha_legible }}.{% else %} No tiene horarios próximos para esta búsqueda.{% endif %}</p>
+    {% if proxima %}<ul class="w-horas">{% for h in proxima.horas %}<li><a class="w-hora" href="/disponibilidad?fecha={{ proxima.fecha }}&hora={{ h }}&{{ q3 }}">{{ h|hora_legible }}</a></li>{% endfor %}</ul>{% endif %}
+  </div>
+  {% endif %}
+  {% if el.favorito_fuera %}<p class="w-nota" data-favorito-fuera>{{ el.favorito_fuera }}, tu favorito, no está disponible a esa hora.</p>{% endif %}
+  {% set o = el.elegido or (el.opciones[0] if el.opciones else none) %}
+  {% if o %}
+  <div class="w-eleccion-dos"><div class="w-tarjeta w-sugerencia" data-sugerencia="{{ o.slug }}">
+    <p class="w-eti">{{ 'Tu elección' if el.elegido else 'Otra persona a esa hora' if perfil else 'Te sugerimos' }}</p>
+    {% include 'web/_opcion.html' %}
+    <p class="w-sug-precio"><span class="w-dim">Total{% if recargo_sel %}, con traslado{% endif %}</span> <strong data-total>${{ '%.2f'|format(o.precio + recargo_sel / 100) }}</strong></p>
+    <a class="w-btn w-btn-oro w-btn-full" data-elegir href="{{ res }}&profesional={{ o.slug }}">Elegir a {{ o.nombre }}</a>
+    <p class="w-nota">{{ o.nombre }} recibirá tu solicitud y NomadCuts confirmará la cita.</p>
+  </div>
+  <div class="w-alternativa">{% set otras = el.opciones|rejectattr('slug', 'equalto', o.slug)|list %}
+  {% if otras %}<details class="w-detalle" data-otras {{ 'open' if otras|length == 1 }}><summary>Elegir otro profesional</summary>
+    {% for o in otras %}<div class="w-tarjeta w-otra">{% include 'web/_opcion.html' %}<a class="w-btn w-btn-borde" href="{{ res }}&profesional={{ o.slug }}">Elegir a {{ o.nombre }}{% if niveles_precio %} · ${{ '%.2f'|format(o.precio + recargo_sel / 100) }}{% endif %}</a></div>{% endfor %}
+  </details>{% endif %}
+  {% set bases = el.opciones|rejectattr('nivel', 'equalto', 'pro')|list %}
+  {% if bases %}<p><a class="w-enlace-44" data-primera-opcion href="{{ res }}">Primera opción disponible{% if niveles_precio %} · ${{ '%.2f'|format(bases[0].precio + recargo_sel / 100) }}{% endif %}</a><br><span class="w-nota">Te diremos quién es y tú decides si te parece bien.</span></p>{% endif %}</div></div>
+  {% else %}
+  <div class="w-vacio" data-sin-persona><p><strong>No hay una persona disponible para tu zona a esa hora.</strong></p><p><a class="w-btn w-btn-oro" href="{{ volver }}">Ver otros horarios</a></p></div>
+  {% endif %}
+{% endif %}

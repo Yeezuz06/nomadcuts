@@ -1,0 +1,25 @@
+{% extends "web/base_web.html" %}
+{% set privada = true %}
+{% block title %}Mi estilo — NomadCuts{% endblock %}
+{% block content %}
+<section class="w-sec w-estrecho" data-mi-estilo>
+  <p class="w-migas"><a href="/cuenta#estilo">← Mi cuenta</a></p>
+  <h1>Mi estilo</h1>
+  <p class="w-dim">Es tuyo y es privado. Guardarlo no lo comparte: tú decides con quién, cita por cita.</p>
+  {% if aviso %}<p class="w-alerta" role="alert">{{ aviso }}</p>{% endif %}
+  <form method="GET" class="w-form w-fila"><label for="es-serv" class="w-crece">Servicio<select id="es-serv" name="servicio">{% for s in catalogo %}<option {{ 'selected' if s == servicio_v }}>{{ s }}</option>{% endfor %}</select></label><button class="w-btn w-btn-borde">Ver</button></form>
+  <form method="POST" action="/cuenta/estilo" class="w-tarjeta w-form" autocomplete="off" data-sensible="ficha">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="cuenta" value="{{ cuenta.id }}">
+    <input type="hidden" name="version" value="{{ version_ficha }}"><input type="hidden" name="servicio" value="{{ servicio_v }}">
+    <p class="w-eti">{{ servicio_v }}</p>
+    {% for k, n, m, ej in campos %}
+    {% if loop.index == 4 %}<details class="w-detalle" {{ 'open' if ficha }}><summary>Añadir más detalles</summary>{% endif %}
+    <label for="es-{{ k }}">{{ n }} <span class="w-nota">(opcional)</span></label>
+    {% if k == 'nota' %}<textarea id="es-{{ k }}" name="{{ k }}" rows="3" maxlength="{{ m }}" placeholder="{{ ej }}">{{ valores[k] or '' }}</textarea>{% else %}<input id="es-{{ k }}" name="{{ k }}" maxlength="{{ m }}" value="{{ valores[k] or '' }}" placeholder="{{ ej }}">{% endif %}
+    {% endfor %}</details>
+    <button class="w-btn w-btn-oro w-btn-full">Guardar mi estilo</button>
+    <p class="w-nota">{% if ficha %}Actualizado el {{ ficha.actualizado_en[:10]|fecha_legible }}. Si ya lo compartiste para una cita, tendrás que actualizar ese permiso.{% else %}Solo texto. No pedimos fotografías.{% endif %}</p>
+  </form>
+  {% if ficha %}<form method="POST" action="/cuenta/estilo"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="cuenta" value="{{ cuenta.id }}"><input type="hidden" name="servicio" value="{{ servicio_v }}"><button class="w-enlace" name="accion" value="borrar">Eliminar esta ficha y retirar sus permisos</button></form>{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,31 @@
+{# Integral · N2 · servicio: hitos, lista, cierre, incidencias, soporte y reseña #}
+{% if sv %}
+<section class="pg-sec" aria-labelledby="t-sv" id="servicio" style="margin-bottom:18px;" data-quien-actua="{{ sv.quien_actua or '' }}">
+  <h2 class="pg-h2" id="t-sv">Servicio</h2>
+  {% if aviso_sv %}<div class="adm-err" role="alert">{{ aviso_sv }}</div>{% endif %}
+  <p class="sg-nota">En camino: {{ sv.hitos.get('en_camino', '—')[11:16] or '—' }} · Llegó: {{ sv.hitos.get('llegue', '—')[11:16] or '—' }}
+    · Lista antes {{ sv.checklist['antes']|length }}/{{ sv.CHECKLIST['antes']|length }} · después {{ sv.checklist['despues']|length }}/{{ sv.CHECKLIST['despues']|length }}</p>
+  {% if sv.cierre and sv.cierre.estado == 'solicitado' %}
+  <div class="pr-caja" data-cierre="solicitado"><h3>Cierre solicitado por el profesional</h3>
+    {% if sv.cierre.nota %}<p class="sg-nota">«{{ sv.cierre.nota }}»</p>{% endif %}
+    <div class="sg-botones">
+      <form method="POST" action="{{ url_for('admin_cita_servicio', cita_id=cita.id) }}">{{ csrf() }}<input type="hidden" name="accion" value="validar_cierre"><button class="btn btn-primary adm-btn">Validar cierre (completar)</button></form>
+      <form method="POST" action="{{ url_for('admin_cita_servicio', cita_id=cita.id) }}" class="sg-botones">{{ csrf() }}<input type="hidden" name="accion" value="rechazar_cierre"><input name="motivo" required maxlength="200" placeholder="Motivo" aria-label="Motivo del rechazo"><button class="btn btn-outline adm-btn">Rechazar</button></form>
+    </div></div>
+  {% elif sv.cierre %}<p class="sg-nota" data-cierre="{{ sv.cierre.estado }}">Cierre {{ sv.cierre.estado }}{% if sv.cierre.motivo %}: {{ sv.cierre.motivo }}{% endif %}</p>{% endif %}
+  {% if sv.incidencias %}<ul class="sg-nota">{% for i in sv.incidencias %}<li data-incidencia="{{ i.tipo }}">{{ sv.TIPOS_INCIDENCIA[i.tipo] }}{% if i.minutos is not none %} · {{ i.minutos }} min{% endif %}{% if i.detalle %} · {{ i.detalle }}{% endif %} · {{ i.actor }}</li>{% endfor %}</ul>{% endif %}
+  <form method="POST" action="{{ url_for('admin_cita_servicio', cita_id=cita.id) }}" class="sg-botones">{{ csrf() }}<input type="hidden" name="accion" value="incidencia">
+    <select name="tipo" aria-label="Tipo de incidencia">{% for k, v in sv.TIPOS_INCIDENCIA.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    <input name="minutos" size="4" inputmode="numeric" placeholder="min" aria-label="Minutos"><input name="detalle" maxlength="300" placeholder="Detalle" aria-label="Detalle">
+    <button class="btn btn-outline adm-btn">Registrar incidencia</button></form>
+  <h3 style="margin-top:12px;">Soporte</h3>
+  {% for k in sv.casos %}<div class="sg-nota" data-caso="{{ k.estado }}">#{{ k.id }} · {{ sv.TIPOS_CASO[k.tipo] }} · {{ k.estado }}{% if k.bloquea_liquidacion and k.estado != 'resuelto' %} · <b>bloquea la liquidación</b>{% endif %} · {{ k.descripcion }}{% if k.resolucion %} → {{ k.resolucion }}{% endif %}
+    {% if k.estado != 'resuelto' %}<form method="POST" action="{{ url_for('admin_cita_servicio', cita_id=cita.id) }}" class="sg-botones">{{ csrf() }}<input type="hidden" name="accion" value="resolver_caso"><input type="hidden" name="caso_id" value="{{ k.id }}"><input name="resolucion" required maxlength="500" placeholder="Resolución" aria-label="Resolución del caso {{ k.id }}"><button class="btn btn-outline adm-btn">Resolver</button></form>{% endif %}</div>{% endfor %}
+  <form method="POST" action="{{ url_for('admin_cita_servicio', cita_id=cita.id) }}" class="sg-botones">{{ csrf() }}<input type="hidden" name="accion" value="caso">
+    <select name="tipo" aria-label="Tipo de caso">{% for k, v in sv.TIPOS_CASO.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    <input name="descripcion" required maxlength="500" placeholder="Descripción" aria-label="Descripción del caso">
+    <select name="bloquea" aria-label="¿Bloquea la liquidación?"><option value="1">Bloquea la liquidación</option><option value="0">No afecta dinero</option></select>
+    <button class="btn btn-outline adm-btn">Abrir caso</button></form>
+  {% if sv.resena %}<p class="sg-nota" data-resena="{{ sv.resena.estado }}">Reseña verificada: {{ '★' * sv.resena.estrellas }} · {{ sv.resena.estado }} · <a href="{{ url_for('admin_resenas_verificadas') }}">moderar</a></p>{% endif %}
+</section>
+{% endif %}

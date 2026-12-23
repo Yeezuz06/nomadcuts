@@ -1,0 +1,11 @@
+{% extends "web/base_web.html" %}
+{% set privada = true %}
+{% block title %}Sin conexión — NomadCuts{% endblock %}
+{% block content %}
+<section class="w-sec w-estrecho">
+  <h1>Estás sin conexión</h1>
+  <p class="w-lead">Para ver horarios o confirmar una cita necesitas volver a conectarte.</p>
+  <p>No guardamos solicitudes para enviarlas después: así evitamos reservas que nadie revisó.</p>
+  <p><button class="w-btn w-btn-oro" type="button" onclick="location.reload()">Reintentar</button></p>
+</section>
+{% endblock %}

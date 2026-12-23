@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Acción no verificada — NomadCuts{% endblock %}
+
+{% block content %}
+<div class="container" style="padding-top:140px;padding-bottom:120px;max-width:640px;">
+  <span class="tag">Panel de administración</span>
+  <h1 style="font-family:var(--font-d);font-size:36px;margin:12px 0 16px;">No se pudo completar</h1>
+  <p style="color:var(--muted);margin-bottom:28px;">{{ mensaje }}</p>
+  <a href="{{ url_for('admin') }}" class="btn btn-primary">Volver al panel</a>
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+{#- W1 · web nueva (WEB_NUEVA). Sin fuentes ni scripts de terceros. Analítica: solo el contador agregado propio y
+    solo en páginas públicas indexables (nunca en /cuenta, /mi-cita, /reservar, /disponibilidad ni /offline). -#}
+{% set privada = privada|default(false) %}
+<html lang="es-PA">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}NomadCuts — Barbería a domicilio en Panamá{% endblock %}</title>
+  <meta name="description" content="{% block meta_desc %}Barbería profesional a domicilio en Panamá. Corte, fade y barba en tu casa u oficina. Consulta disponibilidad y precios en línea.{% endblock %}">
+  <meta name="robots" content="{% if privada %}noindex, nofollow{% elif no_indexar|default(false) %}noindex, follow{% else %}index, follow{% endif %}">
+  {% if not privada %}<link rel="canonical" href="{% block canonical %}https://nomadcuts.online{{ request.path if request.path != '/' else '' }}{% endblock %}">{% endif %}
+  <meta name="theme-color" content="#0b0b0c">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon-32.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='img/favicon-180.png') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/web.css') }}?v={{ pwa_version }}">
+  {% block head %}{% endblock %}
+</head>
+<body class="w{% block clase %}{% endblock %}"{% if privada %} data-titular="{{ titular() }}" data-metodo="{{ request.method }}"{% endif %}>
+  {% if privada %}<p class="w-sin-comprobar" role="status">Sin conexión: tus datos siguen ocultos hasta comprobar que nada cambió. Vuelve a intentarlo al recuperar la señal.</p>{% endif %}
+  <a class="w-saltar" href="#contenido">Saltar al contenido</a>
+  <header class="w-cab">
+    <a href="/" class="w-logo" aria-label="NomadCuts, inicio"><img src="{{ url_for('static', filename='img/logo.png') }}" alt="NomadCuts" width="150" height="45"></a>
+    {#- UX-01: en móvil, logo + reservar + «Menú» en una sola fila; en escritorio, la navegación completa. -#}
+    <nav aria-label="Principal" class="w-nav">
+      <span class="w-nav-ancha"><a href="/servicios">Servicios</a>
+      <a href="/estilos">Estilos</a>
+      <a href="/promociones">Promociones</a>
+      <a href="/cuenta">Mi cuenta</a></span>
+      <a class="w-btn w-btn-oro w-btn-sm w-cta-cab" href="/#disponibilidad"><span class="w-solo-ancho">Ver disponibilidad</span><span class="w-solo-movil">Ver horarios</span></a>
+      <details class="w-menu"><summary>Menú</summary>
+        <div class="w-menu-lista"><a href="/servicios">Servicios</a><a href="/estilos">Estilos</a><a href="/promociones">Promociones</a><a href="/cuenta">Mi cuenta</a></div>
+      </details>
+    </nav>
+  </header>
+  <main id="contenido" tabindex="-1">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="w-pie">
+    <div class="w-pie-grid">
+      <div><strong>NomadCuts</strong><p>Barbería profesional a domicilio en Panamá.</p></div>
+      <div><strong>Ayuda</strong><p><a href="https://wa.me/{{ ayuda }}" rel="noopener" target="_blank">Escríbenos por WhatsApp</a></p></div>
+      <div><strong>Más</strong><p><a href="/historia">Nuestra historia</a> · <a href="/agendar">Formulario clásico</a> · {% if postular %}<a href="/trabaja-con-nosotros">Trabaja con nosotros</a> · {% endif %}<a href="/portal/entrar" class="w-discreto">Acceso profesionales</a></p></div>
+    </div>
+  </footer>
+  {% if privada %}<script src="{{ url_for('static', filename='js/vigencia.js') }}?v={{ pwa_version }}"></script>{% endif %}
+  <script src="{{ url_for('static', filename='js/buscar-lugar.js') }}?v={{ pwa_version }}" defer></script>
+  <script src="{{ url_for('static', filename='js/web.js') }}?v={{ pwa_version }}" defer
+          data-contar="{{ 'visita' if (analitica and not privada and request.path == '/') else '' }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -16,7 +16,24 @@ SQLITE_PATH  = os.environ.get('SQLITE_PATH', 'nomadcuts.db')
 IS_PG        = bool(DATABASE_URL)
 
 # Tablas con id autoincremental (para devolver lastrowid en Postgres)
-_TABLAS_CON_ID = ('citas', 'resenas', 'promociones')
+_TABLAS_CON_ID = ('estilo_decisiones',                                                              # 0025
+                  'cuenta_estilos', 'cuenta_eventos', 'gestion_tiempos',                              # 0024
+                  'consultas_cobertura',                                                            # 0023
+                  'zona_sectores', 'turno_salidas', 'prof_obligaciones', 'prof_abonos', 'prof_obligacion_movs',   # 0022
+                  'prof_pausas', 'solicitudes_afectadas',
+                  'remuneracion_ofertas', 'cita_conciliaciones', 'beneficio_excepciones', 'cita_costes',  # 0019
+                  'citas', 'resenas', 'promociones', 'pagos', 'pagos_eventos', 'seguimientos', 'seguimiento_eventos',
+                  'profesionales', 'profesional_revisiones', 'propuestas', 'asignacion_eventos',
+                  'portal_cuentas', 'portal_invitaciones', 'cita_conformidades', 'relevo_solicitudes', 'portal_eventos',
+                  'propuesta_conformidades', 'asignacion_condiciones', 'asignacion_reconfirmaciones',   # 0008 (02B.1)
+                  'cita_revisiones', 'cita_reprogramaciones', 'zonas', 'zona_traslados', 'zona_alias',  # integral
+                  'profesional_zonas', 'disponibilidad_semanal', 'disponibilidad_excepciones', 'agenda_retenciones',
+                  'comision_tarifas', 'liquidaciones', 'liquidacion_lineas', 'liquidacion_ajustes',
+                  'cita_cierres', 'cita_checklist', 'cita_hitos', 'cita_incidencias', 'casos_soporte', 'resenas_verificadas',
+                  'avisos', 'accesos_cita', 'cuentas_cliente', 'codigos_cliente', 'cliente_decisiones',
+                  'perfil_imagenes', 'cita_prestador', 'cita_acuerdos', 'servicio_evidencias_hist',   # 0017
+                  'profesional_evaluaciones', 'cita_cancelaciones', 'demanda_perdida',               # 0018
+                  'postulaciones', 'postulacion_imagenes')                                            # 0026
 _INSERT_RE = re.compile(r'^\s*INSERT\s+INTO\s+(\w+)', re.IGNORECASE)
 
 
@@ -37,6 +54,11 @@ class _PGCursor:
     def __init__(self, cur, lastrowid=None):
         self._cur = cur
         self.lastrowid = lastrowid
+
+    @property
+    def rowcount(self):
+        """Filas afectadas por el último UPDATE/DELETE (igual que sqlite3)."""
+        return self._cur.rowcount
 
     def _cols(self):
         return [d.name for d in self._cur.description] if self._cur.description else []
@@ -77,7 +99,8 @@ class _PGConn:
             # Postgres aborta la transacción tras un error: la limpiamos
             self._conn.rollback()
             raise
-        lastrowid = cur.fetchone()[0] if wants_id else None
+        fila = cur.fetchone() if wants_id else None
+        lastrowid = fila[0] if fila else None             # ON CONFLICT DO NOTHING: puede no devolver fila
         return _PGCursor(cur, lastrowid)
 
     def executemany(self, sql, seq):
@@ -130,6 +153,59 @@ def close_db(_exc=None):
     conn = g.pop('db_conn', None) if has_app_context() else None
     if conn is not None:
         conn.close()
+
+
+def tiene_columna(conn, tabla, columna):
+    """True si `tabla.columna` existe (solo lectura; sirve en SQLite y Postgres)."""
+    if hasattr(conn, '_conn'):
+        fila = conn.execute('SELECT 1 FROM information_schema.columns '
+                            'WHERE table_name = ? AND column_name = ?', (tabla, columna)).fetchone()
+        return fila is not None
+    return any(r[1] == columna for r in conn.execute(f'PRAGMA table_info({tabla})').fetchall())
+
+
+def tiene_tabla(conn, tabla):
+    """True si la tabla existe (solo lectura; SQLite y Postgres)."""
+    if hasattr(conn, '_conn'):
+        return conn.execute('SELECT 1 FROM information_schema.tables WHERE table_name = ?',
+                            (tabla,)).fetchone() is not None
+    return conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                        (tabla,)).fetchone() is not None
+
+
+# ── Transacciones propias ─────────────────────────────────────
+
+class TransaccionAjena(RuntimeError):
+    """La conexión ya tiene escrituras sin confirmar que pertenecen a otro código.
+    Quien abrió esa transacción decide (commit o rollback); aquí no se toca."""
+
+
+def escrituras_pendientes(conn):
+    """True si la conexión tiene escrituras sin confirmar.
+      · SQLite (modo clásico de sqlite3): `in_transaction` solo se activa con INSERT/UPDATE/DELETE.
+      · Postgres: una transacción con solo lecturas no tiene id asignado; con escrituras, sí."""
+    if hasattr(conn, '_conn'):
+        from psycopg.pq import TransactionStatus
+        if conn._conn.info.transaction_status != TransactionStatus.INTRANS:
+            return False
+        return conn.execute('SELECT txid_current_if_assigned()').fetchone()[0] is not None
+    return bool(getattr(conn, 'in_transaction', False))
+
+
+def iniciar_transaccion(conn):
+    """
+    Abre una transacción PROPIA para una operación que se confirma o se revierte entera
+    (reservas, pagos). Contrato:
+      · Si la conexión tiene escrituras pendientes de otro código → TransaccionAjena, sin commit
+        ni rollback: esas escrituras siguen pendientes y su dueño decide.
+      · Si solo hubo lecturas: SQLite → BEGIN IMMEDIATE (bloqueo de escritura); Postgres → se
+        continúa en la transacción de lectura (READ COMMITTED: cada sentencia ve datos nuevos).
+      · Desde aquí, la operación que llamó es la dueña: hace COMMIT al terminar o ROLLBACK si falla.
+    """
+    if escrituras_pendientes(conn):
+        raise TransaccionAjena('hay escrituras sin confirmar en esta conexión')
+    if not hasattr(conn, '_conn'):
+        conn.execute('BEGIN IMMEDIATE')
 
 
 # ── Esquema ───────────────────────────────────────────────────

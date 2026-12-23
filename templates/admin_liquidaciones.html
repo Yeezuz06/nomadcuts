@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Liquidaciones — Admin NomadCuts{% endblock %}
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab">
+    <div><span class="tag">Dinero · simulación</span><h1>Comisiones y liquidaciones</h1>
+      <p class="sg-nota">Simulación local: ningún cierre transfiere dinero. Los porcentajes son de demostración hasta que Jesús fije los reales.</p></div>
+    <a class="btn btn-outline" href="{{ url_for('admin_profesionales') }}">← Profesionales</a>
+  </div>
+  {% if not activo %}<div class="sg-aviso" role="note">Requiere la migración 0013 y LIQUIDACIONES_SIMULADAS=1. Sin ellas no cambia nada.</div>
+  {% else %}
+  {% if error %}<div class="adm-err" role="alert">{{ error }}</div>{% endif %}
+  {% if ok %}<div class="sg-aviso ok" role="status">Cambios guardados.</div>{% endif %}
+
+  <section class="sg-sec" id="tarifas"><h2>Tarifas de comisión</h2>
+    <p class="sg-nota">Precedencia: profesional + servicio › profesional › servicio › general. Una tarifa nueva cierra la anterior del mismo alcance; nunca se reescribe.</p>
+    {% if tarifas %}<div class="sg-scroll" style="overflow-x:auto;"><table class="sg-tabla"><thead><tr><th>Alcance</th><th>%</th><th>Vigencia</th><th>Versión</th><th>Motivo</th></tr></thead><tbody>
+    {% for t in tarifas %}<tr data-tarifa="{{ t.id }}"><td>{{ t.nombre or 'General' }}{% if t.servicio %} · {{ t.servicio }}{% endif %}</td>
+      <td>{{ '%g'|format(t.puntos_basicos / 100) }} %</td><td>{{ t.vigente_desde }} → {{ t.vigente_hasta or 'abierta' }}</td><td>v{{ t.version }}</td><td>{{ t.motivo }}</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<p class="sg-nota" data-sin-tarifas>Sin tarifas: ninguna cita es liquidable todavía.</p>{% endif %}
+    <form method="POST" class="sg-botones" style="margin-top:8px;">{{ csrf() }}<input type="hidden" name="accion" value="tarifa">
+      <select name="profesional_id" aria-label="Profesional"><option value="">General</option>{% for p in profs %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</select>
+      <select name="servicio" aria-label="Servicio"><option value="">Todos los servicios</option>{% for s in catalogo %}<option>{{ s }}</option>{% endfor %}</select>
+      <input name="porcentaje" required size="5" inputmode="decimal" placeholder="%" aria-label="Porcentaje">
+      <input type="date" name="desde" required value="{{ hoy }}" aria-label="Vigente desde"><input type="date" name="hasta" aria-label="Vigente hasta (opcional)">
+      <input name="motivo" required maxlength="200" placeholder="Motivo" aria-label="Motivo">
+      <button class="btn btn-outline adm-btn">Añadir tarifa</button></form>
+  </section>
+
+  <section class="sg-sec" id="nueva"><h2>Nueva liquidación</h2>
+    <form method="GET" class="sg-botones">
+      <select name="profesional_id" required aria-label="Profesional">{% for p in profs %}<option value="{{ p.id }}" {{ 'selected' if previa and previa.pid == p.id }}>{{ p.nombre }}</option>{% endfor %}</select>
+      <input type="date" name="desde" required value="{{ previa.desde if previa else '' }}" aria-label="Desde"><input type="date" name="hasta" required value="{{ previa.hasta if previa else hoy }}" aria-label="Hasta">
+      <button class="btn btn-outline adm-btn">Ver citas</button></form>
+    {% if previa %}
+    <div data-previa>
+      {% if previa.lineas %}<div class="sg-scroll" style="overflow-x:auto;"><table class="sg-tabla" style="margin-top:10px;"><thead><tr><th>Cita</th><th>Base</th><th>Comisión</th><th>Para el profesional</th><th>Recibió NomadCuts</th><th>Recibió el profesional</th><th>Saldo</th></tr></thead><tbody>
+      {% for l in previa.lineas %}<tr data-linea="{{ l.cita_id }}"><td><a href="{{ url_for('admin_cita', cita_id=l.cita_id) }}">#{{ l.cita_id }}</a> {{ l.fecha }} · {{ l.servicio }}</td><td>{{ P.formatear(l.base_centavos) }}{% if l.recargo_centavos %}<br><small data-recargo="{{ l.recargo_centavos }}">+ recargo de zona {{ P.formatear(l.recargo_centavos) }} ({{ {'plataforma': 'NomadCuts', 'profesional': 'profesional'}.get(l.recargo_destino, 'por definir') }})</small>{% endif %}</td>
+        <td>{{ P.formatear(l.comision_centavos) }} ({{ '%g'|format(l.puntos_basicos / 100) }} %)</td><td>{{ P.formatear(l.neto_profesional) }}</td><td>{{ P.formatear(l.recibido_plataforma) }}</td><td>{{ P.formatear(l.recibido_profesional) }}</td><td data-saldo="{{ l.saldo_centavos }}">{{ L.texto_saldo(l.saldo_centavos) }}</td></tr>{% endfor %}
+      </tbody></table></div>
+      <p><b data-total="{{ previa.totales.saldo_centavos }}">{{ L.texto_saldo(previa.totales.saldo_centavos) }}</b></p>
+      <form method="POST" class="sg-botones">{{ csrf() }}<input type="hidden" name="accion" value="borrador">
+        <input type="hidden" name="profesional_id" value="{{ previa.pid }}"><input type="hidden" name="desde" value="{{ previa.desde }}"><input type="hidden" name="hasta" value="{{ previa.hasta }}">
+        <input name="nota" maxlength="200" placeholder="Nota (opcional)" aria-label="Nota"><button class="btn btn-primary adm-btn">Crear borrador</button></form>
+      {% else %}<p class="sg-nota">Ninguna cita liquidable en ese periodo.</p>{% endif %}
+      {% if previa.bloqueadas %}<h3 style="margin-top:12px;">No se liquidan todavía</h3><ul class="sg-nota">
+        {% for b in previa.bloqueadas %}<li data-bloqueada="{{ b.cita_id }}" data-clave="{{ b.clave }}"><a href="{{ url_for('admin_cita', cita_id=b.cita_id) }}">#{{ b.cita_id }}</a> {{ b.fecha }} · {{ b.motivo }}</li>{% endfor %}</ul>{% endif %}
+    </div>{% endif %}
+  </section>
+
+  {% if lista %}<section class="sg-sec"><h2>Liquidaciones</h2><div class="sg-scroll" style="overflow-x:auto;"><table class="sg-tabla"><thead><tr><th>#</th><th>Profesional</th><th>Periodo</th><th>Estado</th><th>Saldo</th></tr></thead><tbody>
+    {% for l in lista %}<tr><td><a href="{{ url_for('admin_liquidacion', liq_id=l.id) }}">#{{ l.id }}</a></td><td>{{ l.nombre }}</td><td>{{ l.periodo_desde }} → {{ l.periodo_hasta }}</td><td>{{ L.ESTADOS[l.estado] }}</td><td>{{ L.texto_saldo(l.saldo_centavos) }}</td></tr>{% endfor %}
+  </tbody></table></div></section>{% endif %}
+  {% endif %}
+</div>
+{% endblock %}

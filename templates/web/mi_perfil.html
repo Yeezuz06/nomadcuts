@@ -1,0 +1,30 @@
+{% extends "web/base_web.html" %}
+{% block title %}Mi perfil — NomadCuts{% endblock %}
+{% macro err(k) %}{% if errores.get(k) %}<span class="w-error" id="e-{{ k }}" role="alert">{{ errores[k] }}</span>{% endif %}{% endmacro %}
+{% block content %}
+<section class="w-sec w-postular" data-mi-perfil>
+  <p class="w-eti">Tu perfil de barbero</p>
+  <h1>{{ '¡Listo, ' ~ p.publico ~ '!' if ok == 'creado' else 'Hola, ' ~ p.publico }}</h1>
+  <div class="w-tarjeta" data-estado="revision" role="status"><h2>En revisión</h2>
+    <p>{{ 'Guardamos tus cambios. ' if ok == 'guardado' }}Te escribiremos por WhatsApp para ver tu trabajo en persona. Cuando te aprobemos, los clientes verán esta página y empezarás a recibir solicitudes.</p></div>
+  <h2>Así te verán los clientes</h2>
+  <div class="w-tarjeta" data-vista-previa>
+    <div class="w-perfil">{% if p.foto %}<img src="/mi-perfil/foto/{{ p.foto }}" alt="Tu foto de perfil" width="112" height="112">{% endif %}<h3>{{ p.publico }}</h3></div>
+    {% if p.chips %}<p class="w-chips">{% for c in p.chips %}<span class="w-chip">{{ c }}</span>{% endfor %}</p>{% endif %}
+    {% if p.descripcion %}<p>{{ p.descripcion }}</p>{% endif %}
+    <p><span class="w-dim">Zonas:</span> {{ p.nombres_zonas|join(', ') }}</p>
+    <div class="w-galeria">{% for i in p.trabajos %}<img src="/mi-perfil/foto/{{ i }}" alt="Tu trabajo {{ loop.index }}" loading="lazy" width="320" height="320">{% endfor %}</div>
+  </div>
+  <p class="w-nota">Tu horario: {% for d, i, h in p.semana %}{{ nombres_dias[d]|lower }}{{ ', ' if not loop.last }}{% endfor %}, de {{ p.semana[0][1]|hora_legible }} a {{ p.semana[0][2]|hora_legible }} Para cambiar una foto, escríbenos por WhatsApp.</p>
+  <details class="w-tarjeta w-detalle" {{ 'open' if errores }}><summary><strong>Corregir mi perfil</strong></summary>
+  <form method="POST" class="w-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div role="group" aria-labelledby="t-serv"><p id="t-serv" class="w-dim">Servicios que haces</p>
+    {% for s in catalogo %}<label class="w-casilla"><input type="checkbox" name="servicios" value="{{ s }}" {{ 'checked' if s in p.servicios }}><span>{{ s }}</span></label>{% endfor %}</div>{{ err('servicios') }}
+    <label for="p-esp">Especialidades (separadas por comas)</label><input id="p-esp" name="especialidades" maxlength="80" value="{{ p.especialidades }}">
+    <label for="p-des">Preséntate en pocas palabras</label><textarea id="p-des" name="descripcion" rows="3" maxlength="600">{{ p.descripcion }}</textarea>
+    <span class="w-nota">No pongas teléfonos ni direcciones.</span>
+    {% include 'web/_zonas_horario.html' %}
+    <p><button class="w-btn w-btn-oro">Guardar cambios</button></p></form></details>
+  <form method="POST" action="/mi-perfil/salir"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><p><button class="w-btn w-btn-borde">Salir</button></p></form>
+</section>
+{% endblock %}

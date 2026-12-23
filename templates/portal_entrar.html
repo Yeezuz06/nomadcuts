@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Portal del profesional — NomadCuts{% endblock %}
+{% block content %}
+{% include '_portal_estilos.html' %}
+<div class="success-page">
+  <div style="max-width:380px;width:100%;">
+    <div style="text-align:center;margin-bottom:28px;">
+      <span style="font-family:var(--font-d);font-size:28px;color:var(--gold);">NOMADCUTS</span>
+      <p style="color:var(--muted);font-size:13px;margin-top:4px;">Portal del profesional</p>
+    </div>
+    {% if request.args.get('ok') == 'activada' %}<div class="po-msg" role="status">Cuenta activada. Ya puedes entrar.</div>{% endif %}
+    {% if error %}<div class="po-msg err" role="alert">{{ error }}</div>{% endif %}
+    <form method="POST" action="{{ url_for('portal_entrar') }}" autocomplete="on">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group"><label for="usuario">{{ "WhatsApp o usuario" if puede_crear else "Usuario" }}</label>
+        <input id="usuario" name="usuario" required autocomplete="username" autocapitalize="none"></div>
+      <div class="form-group"><label for="clave">Contraseña</label>
+        <input type="password" id="clave" name="clave" required autocomplete="current-password"></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;padding:14px;margin-top:8px;">Entrar</button>
+    </form>
+    <p class="po-nota" style="margin-top:18px;text-align:center;">{% if puede_crear %}¿Aún no tienes perfil? <a href="/trabaja-con-nosotros">Créalo aquí</a>{% else %}Solo con invitación de NomadCuts. No hay registro público.{% endif %}</p>
+  </div>
+</div>
+{% endblock %}

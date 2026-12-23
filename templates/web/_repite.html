@@ -1,0 +1,38 @@
+{#- UX-05 · «Repite tu corte»: lo que hizo de verdad esa persona, dos o tres horas reales y una sola decisión.
+    `t` = recurrencia.tarjeta. Elegir una hora abre el resumen; aún no reserva nada. -#}
+{% set quien = t.profesional %}
+<section class="w-tarjeta w-repite" id="repetir" data-repite="{{ t.cita_id }}" aria-labelledby="t-repite">
+  <p class="w-eti">{{ 'Repetir la visita del ' ~ t.fecha|fecha_legible if r5.origen else 'Tu próxima visita' }}</p>
+  <h2 id="t-repite">{{ 'Repite tu corte con ' ~ quien.nombre if quien else 'Repite tu corte' }}</h2>
+  <p class="w-dim">{{ t.servicio_txt }}{% if t.sector %} · {{ t.sector.etiqueta }}{% endif %}{% if t.total is defined %} · <strong data-total-repite>{{ r5.F(t.total) }}</strong>{% endif %}</p>
+  {% if t.sugerida %}<p class="w-nota" data-sugerida="{{ t.sugerida }}">Según tu frecuencia, te toca el {{ t.sugerida|fecha_legible }}.</p>{% endif %}
+  {% if t.ausente %}<p class="w-nota" data-ausente>{{ t.ausente }} no está disponible ahora. Puedes elegir a otra persona.</p>{% endif %}
+  {% if not t.sector %}
+  <form method="GET" action="/cuenta#repetir" class="w-form" data-falta-sector="{{ t.sector_falta }}">
+    <input type="hidden" name="repetir" value="{{ t.cita_id }}">
+    <p>{{ 'El sector de esa visita no está abierto ahora.' if t.sector_falta == 'cerrado' else 'Esa visita no tiene un sector comprobado.' }} Elige dónde te atendemos esta vez.</p>
+    {% with sectores = r5.sectores, sector_sel = none, sin_sector = false, cartografia = false %}{% include 'web/_sector.html' %}{% endwith %}
+    <button class="w-btn w-btn-oro">Ver horas</button>
+  </form>
+  {% else %}
+  <form method="POST" action="/cuenta/repetir" data-horas-repite>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="origen" value="{{ t.cita_id }}">
+    <input type="hidden" name="sector" value="{{ t.sector.id }}"><input type="hidden" name="profesional" value="{{ quien.slug if quien else '' }}">
+    {% if t.horas %}
+    <input type="hidden" name="fecha" value="{{ t.horas.fecha }}">
+    <p class="w-repite-dia"><strong>{{ t.horas.fecha|fecha_legible }}</strong> · elige tu hora</p>
+    <div class="w-horas" role="group" aria-label="Horas del {{ t.horas.fecha|fecha_legible }}">{% for h in t.horas.horas %}<button class="w-hora" name="hora" value="{{ h }}">{{ h|hora_legible }}</button>{% endfor %}</div>
+    {% elif quien %}<p class="w-nota" data-sin-horas>{{ quien.nombre }} no tiene horarios próximos en tu sector.</p>
+    {% elif not t.opcion_favorito %}<p class="w-nota" data-sin-horas>No hay horarios próximos en tu sector. Prueba otra fecha.</p>{% endif %}
+    <p class="w-repite-otras"><button class="w-enlace" name="accion" value="horarios">Ver otros horarios</button>
+      {% if quien or t.ausente %}<button class="w-enlace" name="accion" value="profesional">Elegir otro profesional</button>{% endif %}</p>
+  </form>
+  {% if t.opcion_favorito %}
+  <form method="POST" action="/cuenta/repetir" class="w-repite-fav" data-favorito-aparte>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="origen" value="{{ t.cita_id }}">
+    <input type="hidden" name="sector" value="{{ t.sector.id }}"><input type="hidden" name="profesional" value="{{ t.favorito.slug }}"><input type="hidden" name="fecha" value="{{ t.opcion_favorito.fecha }}">
+    <p><span class="w-chip">Tu favorito</span> {{ t.favorito.nombre }} · {{ t.opcion_favorito.fecha|fecha_legible }}</p>
+    <button class="w-btn w-btn-borde w-btn-sm" name="hora" value="{{ t.opcion_favorito.horas[0] }}">{{ t.opcion_favorito.horas[0]|hora_legible }} con {{ t.favorito.nombre }}</button>
+  </form>{% endif %}
+  {% endif %}
+</section>

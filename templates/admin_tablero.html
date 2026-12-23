@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Tablero — Admin NomadCuts{% endblock %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab"><div><span class="tag">Indicadores</span><h1>Tablero de NomadCuts</h1>
+    <p class="sg-nota">Cada número muestra su fórmula. Sin datos suficientes se indica «en observación», nunca un 0 % inventado.</p></div>
+    <a class="btn btn-outline" href="{{ url_for('admin') }}">← Panel</a></div>
+
+  <section class="sg-sec"><h2>Regreso y retención</h2>
+    <div class="pr-hoy">
+      <a data-metrica="regreso"><b>{{ '%.0f %%'|format(t.regreso.valor * 100) if t.regreso.valor is not none else '—' }}</b><span>Regreso a {{ t.regreso.ventana_dias }} días · {{ t.regreso.numerador or 0 }}/{{ t.regreso.denominador or 0 }} · {{ t.regreso.en_observacion }} en observación</span></a>
+      <a data-metrica="retencion"><b>{{ '%.0f %%'|format(t.retencion.valor * 100) if t.retencion.valor is not none else '—' }}</b><span>Retención a {{ t.retencion.ventana_dias }} días · {{ t.retencion.numerador or 0 }}/{{ t.retencion.denominador or 0 }}</span></a>
+    </div>
+    <p class="sg-nota">{{ t.formulas.regreso }} {{ t.formulas.retencion }}</p>
+  </section>
+
+  {% if t.seguimiento %}<section class="sg-sec" data-seguimiento><h2>Seguimiento</h2>
+    <p data-seg-contactos="{{ t.seguimiento.contactos }}" data-seg-observacion="{{ t.seguimiento.en_observacion }}" data-seg-tasa="{{ t.seguimiento.tasa if t.seguimiento.tasa is not none else '' }}">
+      {{ t.seguimiento.contactos }} contacto(s) · {{ t.seguimiento.en_observacion }} en observación · {{ t.seguimiento.regresos_evaluables }}/{{ t.seguimiento.evaluables }} regresos evaluables
+      → <b>{{ '%.1f %%'|format(t.seguimiento.tasa * 100) if t.seguimiento.tasa is not none else '—' }}</b></p>
+    <p class="sg-nota">{{ t.formulas.seguimiento }} {{ t.formulas.criterio }}</p>
+  </section>{% endif %}
+
+  <section class="sg-sec"><h2>Embudo ({{ t.desde }} → {{ t.hasta }})</h2>
+    <div class="sg-scroll" style="overflow-x:auto;"><table class="sg-tabla"><thead><tr><th>Paso</th><th>Cantidad</th><th>Conversión desde el paso anterior</th><th>Fórmula</th></tr></thead><tbody>
+    {% for e in t.embudo %}<tr data-paso="{{ loop.index }}"><td>{{ e.paso }}</td><td>{{ e.n }}</td><td>{{ '%.0f %%'|format(e.conversion * 100) if e.conversion is not none else '—' }}</td><td class="sg-nota">{{ e.formula }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  </section>
+
+  <section class="sg-sec"><h2>Candidatos a «Repetir servicio» ({{ candidatos|length }})</h2>
+    <p class="sg-nota">Última visita hace más de {{ t.criterio_seguimiento }} días y sin cita abierta. {{ t.no_contactar }} cliente(s) con «No contactar» quedan fuera siempre.</p>
+    <ul class="sg-nota">{% for c in candidatos[:30] %}<li data-candidato-repetir="{{ c.tel }}"><a href="{{ url_for('admin_cliente', tel=c.tel) }}">{{ crm.tel_bonito(c.tel) }}</a> · última visita {{ c.ultima }} ({{ c.dias }} días)</li>{% endfor %}</ul>
+  </section>
+</div>
+{% endblock %}

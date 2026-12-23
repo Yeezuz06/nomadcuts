@@ -1,0 +1,39 @@
+{# Integral · N2 · el profesional: En camino, Llegué, lista de verificación y solicitud de cierre #}
+{% if sv %}
+<article class="po-card" id="servicio" data-quien-actua="{{ sv.quien_actua or '' }}">
+  <h2>Servicio</h2>
+  {% if not sv.cierre or sv.cierre.estado == 'rechazado' %}
+  {% set n = sv.checklist.antes|length + sv.checklist.despues|length %}
+  {% set total = sv.CHECKLIST.antes|length + sv.CHECKLIST.despues|length %}
+  <div class="nc-pasos" role="status">
+    <strong>{% if 'llegue' not in sv.hitos %}{{ 'Marca tu llegada' if 'en_camino' in sv.hitos else 'Avísanos cuando salgas' }}{% elif sv.checklist.antes|length < sv.CHECKLIST.antes|length %}Revisa tus herramientas{% elif n < total %}Revisa el resultado con el cliente{% else %}Ya puedes solicitar el cierre{% endif %}</strong>
+    <span>{{ n }} de {{ total }} controles</span>
+    <progress value="{{ n }}" max="{{ total }}" aria-label="Controles de calidad guardados"></progress>
+  </div>
+  {% endif %}
+  {% if request.args.get('aviso_sv') %}<div class="po-msg alerta" role="alert">{{ {'no_es_tuya': 'Esta cita no está asignada a tu perfil.', 'estado': 'La cita no permite esta acción.', 'antes_de_tiempo': 'El servicio todavía no ha empezado.', 'sin_llegada': 'Marca «Llegué» antes de solicitar el cierre.', 'checklist': 'Completa la lista de después del servicio.', 'cierre_abierto': 'Ya pediste el cierre: NomadCuts lo revisará.'}.get(request.args.get('aviso_sv'), 'No se pudo guardar.') }}</div>{% endif %}
+  {% if sv.cierre and sv.cierre.estado == 'solicitado' %}<p class="po-estado espera" data-cierre="solicitado">Cierre solicitado: NomadCuts lo validará.</p>
+  {% elif sv.cierre and sv.cierre.estado == 'validado' %}<p class="po-estado firme" data-cierre="validado">Servicio cerrado por NomadCuts.</p>
+  {% elif sv.cierre and sv.cierre.estado == 'rechazado' %}<p class="po-estado alerta" data-cierre="rechazado">NomadCuts no validó el cierre: {{ sv.cierre.motivo }}</p>{% endif %}
+  {% if not (sv.cierre and sv.cierre.estado in ('solicitado', 'validado')) %}
+  <div class="sg-botones" style="display:flex;gap:8px;flex-wrap:wrap;">
+    {% for h, txt in (('en_camino', 'En camino'), ('llegue', 'Llegué')) %}
+    {% if h in sv.hitos %}<span class="po-estado firme" data-hito="{{ h }}">{{ txt }} · {{ sv.hitos[h][11:16] }}</span>
+    {% elif h != 'en_camino' or 'llegue' not in sv.hitos %}<form method="POST" action="{{ url_for('portal_servicio', cita_id=c.cita_id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="{{ h }}"><button class="btn btn-outline">{{ txt }}</button></form>{% endif %}
+    {% endfor %}
+  </div>
+  {% for m, titulo in (('antes', 'Antes del servicio'), ('despues', 'Después del servicio')) %}
+  <form method="POST" action="{{ url_for('portal_servicio', cita_id=c.cita_id) }}" style="margin-top:10px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="checklist_{{ m }}">
+    <fieldset style="border:1px solid var(--border);padding:10px;"><legend>{{ titulo }}</legend>
+    {#- UX-02: casilla alineada a la izquierda con su texto y toda la fila pulsable (mínimo 44 px) -#}
+    {% for i in sv.CHECKLIST[m] %}<label class="po-casilla"><input type="checkbox" name="item" value="{{ i }}" {{ 'checked disabled' if i in sv.checklist[m] }}><span>{{ i }}</span></label>{% endfor %}
+    {% if sv.checklist[m]|length < sv.CHECKLIST[m]|length %}<button class="btn btn-outline" data-guardar-revision="{{ m }}">Guardar revisión {{ 'inicial' if m == 'antes' else 'final' }}</button>{% else %}<span class="po-nota" data-checklist-completo="{{ m }}">Completa</span>{% endif %}</fieldset></form>
+  {% endfor %}
+  <form method="POST" action="{{ url_for('portal_servicio', cita_id=c.cita_id) }}" style="margin-top:10px;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="solicitar_cierre">
+    <input name="nota" maxlength="300" placeholder="Nota para NomadCuts (opcional)" aria-label="Nota" style="width:100%;margin-bottom:8px;">
+    {% if 'llegue' in sv.hitos and sv.checklist['despues']|length == sv.CHECKLIST['despues']|length %}<button class="btn btn-primary">Solicitar cierre</button>
+    {% else %}<p class="po-nota" data-quien-actua="profesional">Para solicitar el cierre: marca «Llegué» y completa la lista de después.</p>{% endif %}
+  </form>
+  {% endif %}
+</article>
+{% endif %}

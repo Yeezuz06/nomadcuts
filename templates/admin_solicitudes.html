@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Solicitudes de barberos — Admin NomadCuts{% endblock %}
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<style>
+.so-fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;margin:14px 0}
+.so-fotos label{display:block;font-size:13px}.so-fotos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;margin-bottom:6px}
+.so-datos{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:4px 14px;margin:10px 0}.so-datos dt{color:var(--muted)}.so-datos dd{margin:0;overflow-wrap:anywhere}
+.so-check{display:flex!important;gap:10px;align-items:flex-start;text-transform:none!important;letter-spacing:0!important;font-size:15px!important;line-height:1.4;margin:10px 0}.so-check input{flex:0 0 20px;width:20px;height:20px;margin:0}
+.so-tarjeta{padding:16px;margin-bottom:14px}.so-tarjeta h2{margin:0 0 4px}.so-tarjeta .btn{min-height:44px}
+</style>
+<div class="container adm-wrap">
+  <div class="sg-cab"><div><span class="tag">Panel · Profesionales</span><h1>Solicitudes de barberos</h1>
+    <p class="sg-nota">Nada se publica hasta que confirmes que viste su trabajo en persona.</p></div>
+    <a class="btn btn-outline" href="{{ url_for('admin_profesionales') }}">← Profesionales</a></div>
+  {% if aviso %}<div class="adm-err" role="alert">{{ aviso }}</div>{% endif %}
+  {% if ok %}<div class="sg-aviso ok" role="status">{{ 'Publicado: ya aparece al reservar en sus zonas y puede entrar a su portal con su WhatsApp.' if ok == 'publicar' else 'Aprobada: su perfil ya está en evaluación.' if ok == 'aprobar' else 'Rechazada. Sus fotos se borraron.' }}</div>{% endif %}
+  {% for p in lista %}
+  <article class="adm-card so-tarjeta" id="s{{ p.id }}" data-solicitud="{{ p.id }}" data-estado="{{ p.estado }}">
+    <h2>{{ p.nombre }}</h2><span class="adm-badge {{ 'gold' if p.estado == 'enviada' }}">{{ P.ESTADOS[p.estado] }}</span>
+    <span class="sg-nota">Enviada el {{ p.creada_en[:10]|fecha_legible }}</span>
+    {% if p.repetida %}<p class="sg-aviso" role="note">Hay otra solicitud con este mismo WhatsApp.</p>{% endif %}
+    <dl class="so-datos"><dt>WhatsApp</dt><dd>{{ tel(p.telefono) }}</dd>
+      {% if p.instagram %}<dt>Instagram</dt><dd><a href="https://www.instagram.com/{{ p.instagram }}/" target="_blank" rel="noopener noreferrer">@{{ p.instagram }}</a></dd>{% endif %}
+      <dt>Experiencia</dt><dd>{{ p.experiencia }} año{{ 's' if p.experiencia != 1 }}</dd><dt>Sectores</dt><dd>{{ p.sectores }}</dd>
+      <dt>Servicios</dt><dd>{{ p.servicios|join(', ') }}</dd>
+      {% if p.semana %}<dt>Horario</dt><dd>{% for d, i, h in p.semana %}{{ P.DIAS[d] }}{{ ', ' if not loop.last }}{% endfor %} · {{ p.semana[0][1]|hora_legible }} a {{ p.semana[0][2]|hora_legible }}</dd>{% endif %}
+      {% if p.especialidades %}<dt>Especialidad</dt><dd>{{ p.especialidades }}</dd>{% endif %}
+      {% if p.descripcion %}<dt>Presentación</dt><dd>{{ p.descripcion }}</dd>{% endif %}
+      {% if p.nota %}<dt>Tu nota</dt><dd>{{ p.nota }}</dd>{% endif %}</dl>
+    {% if p.estado == 'enviada' %}
+    <form method="POST">{{ csrf() }}<input type="hidden" name="solicitud_id" value="{{ p.id }}">
+      <p><b>Marca las fotos que apruebas</b></p>
+      <div class="so-fotos">{% for i in p.fotos %}<label><img src="{{ url_for('admin_solicitud_foto', img_id=i.id) }}" alt="{{ 'Foto de perfil' if i.tipo == 'perfil' else 'Trabajo' }} de {{ p.nombre }}" loading="lazy">
+        <input type="checkbox" name="fotos" value="{{ i.id }}"> {{ 'Foto de perfil' if i.tipo == 'perfil' else 'Trabajo' }}</label>{% endfor %}</div>
+      {% if p.fotos|selectattr('aparece_cliente')|list %}<p class="sg-nota">Declara que se reconoce a algún cliente y que tiene su permiso.</p>{% endif %}
+      <div class="adm-field"><label for="nota-{{ p.id }}">Nota interna (opcional)</label><input id="nota-{{ p.id }}" name="nota" maxlength="300"></div>
+      {% if p.semana %}
+      <p><label class="so-check"><input type="checkbox" name="verificado" value="1"> Vi en persona un corte suyo, sus herramientas e higiene, y llegó puntual</label></p>
+      {% if p.cerrados %}<p><label class="so-check"><input type="checkbox" name="abrir" value="1"> Abrir también a clientes: {{ p.cerrados|map(attribute='nombre')|join(', ') }}</label></p>{% endif %}
+      <button class="btn btn-primary adm-btn" name="accion" value="publicar">Aprobar y publicar</button>
+      <button class="btn btn-outline adm-btn" name="accion" value="aprobar">Solo aprobar, sin publicar</button>
+      {% else %}<button class="btn btn-primary adm-btn" name="accion" value="aprobar">Aprobar solicitud</button>{% endif %}
+      <details style="margin-top:14px;"><summary>Rechazar</summary>
+        <p><label><input type="checkbox" name="confirmo" value="1"> Entiendo que sus fotos se borrarán y no se podrán recuperar</label></p>
+        <button class="btn btn-outline adm-btn" name="accion" value="rechazar">Rechazar y borrar fotos</button></details>
+    </form>
+    {% elif p.pasos %}
+    <ul class="sg-nota" data-pasos>{% for t, hecho in p.pasos %}<li>{{ '✓' if hecho else '○' }} {{ t }}{{ '' if hecho else ' · pendiente' }}</li>{% endfor %}</ul>
+    <a class="btn btn-outline" href="{{ url_for('admin_profesional', pid=p.profesional_id) }}">Abrir perfil →</a>
+    <a class="btn btn-outline" href="{{ url_for('admin_web') }}">Ficha y fotos →</a>
+    {% endif %}
+  </article>
+  {% else %}<p class="sg-nota">Aún no hay solicitudes. El formulario está en <a href="/trabaja-con-nosotros">/trabaja-con-nosotros</a>.</p>{% endfor %}
+</div>
+{% endblock %}

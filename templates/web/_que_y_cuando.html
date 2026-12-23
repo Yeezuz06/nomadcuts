@@ -1,0 +1,6 @@
+{#- Servicio y día a un toque. Sin JavaScript: opciones normales y calendario del navegador. -#}
+<fieldset class="w-fichas"><legend>¿Qué te hacemos?</legend>
+  <div class="w-fichas-2">{% for valor, nombre, precio in servicios %}<label class="w-ficha"><input type="radio" name="servicio" value="{{ valor }}" {{ 'checked' if (servicio_v == valor if servicio_v else loop.first) }}><span><strong>{{ nombre }}</strong><small>{{ 'desde ' if niveles_precio and precios_pro.get(nombre, precio) != precio }}${{ '%g'|format(precio) }}</small></span></label>{% endfor %}</div>
+</fieldset>
+<div class="w-dias-campo" data-dias><label for="b-fecha">¿Qué día?</label>
+<input id="b-fecha" type="date" name="fecha" min="{{ hoy }}" value="{{ (r.fecha if r is defined and r) or hoy }}" required></div>

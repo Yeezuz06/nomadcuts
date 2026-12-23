@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Disponibilidad — Portal NomadCuts{% endblock %}
+{% block content %}
+<div class="po-wrap">
+  {% set titulo = 'Mi disponibilidad' %}{% set pestana = 'disponibilidad' %}
+  {% include '_portal_cabecera.html' %}
+  {% if ok %}<div class="po-msg" role="status" data-ok="{{ ok }}">Guardado. NomadCuts usará estos datos para las próximas propuestas.</div>{% endif %}
+  {% if error %}<div class="po-msg err" role="alert" data-error>{{ error }}</div>{% endif %}
+  {% if afectadas %}
+  <div class="po-msg err" role="alert" data-afectadas>
+    <strong>Citas que tu disponibilidad ya no cubre</strong> (no se cancelan; NomadCuts te contactará o buscará un relevo):
+    <ul>{% for a in afectadas %}<li>Cita #{{ a.cita_id }} · {{ a.fecha|fecha_legible }} {{ a.hora|hora_legible }} · {{ a.motivo }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  {% if piloto_ux03 %}
+  <section class="po-card" id="salida" data-salidas>
+    <h2>Desde dónde sales</h2>
+    <p class="po-nota">Elige solo la zona, nunca una dirección. Sirve para calcular si llegas a tu primera cita. El cliente no la ve.</p>
+    {% for x in salidas %}<p data-salida="{{ x.tipo }}">{{ x.fecha|fecha_legible }} · {{ x.zona }}{% if x.tipo == 'actual' %} (ahora, desde {{ x.confirmada_en[11:16]|hora_legible }}){% endif %}</p>{% endfor %}
+    <form method="POST" class="po-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="salida">
+      <label>Día <input type="date" name="fecha" min="{{ hoy }}" value="{{ hoy }}" required></label>
+      <label>Zona de salida <select name="zona_id"><option value="">Sin indicar</option>{% for z in zonas %}<option value="{{ z.id }}">{{ z.nombre }}</option>{% endfor %}</select></label>
+      <button class="btn btn-primary" {% if not puede_actuar %}disabled{% endif %}>Guardar zona de salida</button></form>
+    <details class="po-mas"><summary>Estoy disponible ahora en otra zona</summary><form method="POST" class="po-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="actual">
+      <label>Zona donde estás <select name="zona_id"><option value="">Quitar</option>{% for z in zonas %}<option value="{{ z.id }}">{{ z.nombre }}</option>{% endfor %}</select></label>
+      <p class="po-nota">Solo para servicios inmediatos. Caduca en {{ ubicacion_min }} minutos y no usa GPS.</p>
+      <button class="btn btn-outline" {% if not puede_actuar %}disabled{% endif %}>Usar esta zona ahora</button></form></details>
+  </section>
+  {% endif %}
+
+  <form method="POST" class="po-card po-form" data-semana>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="accion" value="semana">
+    <h2>Horario semanal</h2>
+    <p class="po-solo-movil"><a href="#ausencias" class="po-salto" data-saltar-ausencias>Ir a ausencias y bloqueos ↓</a></p>
+    <p class="po-nota">Hora de Panamá. Usa el segundo tramo para dejar un descanso (por ejemplo 08:00–12:00 y 13:00–18:00). Deja vacío el día que no trabajas.</p>
+    <div class="po-semana">{#- UX-02: en escritorio los días van en dos columnas (la página medía 3.591 px) -#}
+    {% for d in range(7) %}{% set t = tramos[d] %}
+    <fieldset class="po-dia"><legend>{{ dias[d] }}</legend>
+      {% for n in ('1', '2') %}{% set x = t[loop.index0] if t|length > loop.index0 else None %}
+      <label>Tramo {{ n }} desde <input type="time" name="ini_{{ d }}_{{ n }}" value="{{ x.inicio if x else '' }}"></label>
+      <label>hasta <input type="time" name="fin_{{ d }}_{{ n }}" value="{{ x.fin if x else '' }}"></label>
+      {% endfor %}
+    </fieldset>
+    {% endfor %}
+    </div>
+    <button class="btn btn-primary" {% if not puede_actuar %}disabled{% endif %}>Guardar horario</button>
+  </form>
+
+  <form method="POST" class="po-card po-form" data-excepcion id="ausencias">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="accion" value="excepcion">
+    <h2>Ausencias y bloqueos</h2>
+    <label>Tipo <select name="tipo">{% for k, v in tipos.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label>Desde <input type="date" name="desde" required></label>
+    <label>Hasta <input type="date" name="hasta"></label>
+    <label>Hora inicio (bloqueo/extra) <input type="time" name="inicio"></label>
+    <label>Hora fin <input type="time" name="fin"></label>
+    <label>Motivo (opcional, solo lo ve NomadCuts) <input name="motivo" maxlength="200"></label>
+    <button class="btn btn-primary" {% if not puede_actuar %}disabled{% endif %}>Añadir</button>
+  </form>
+
+  {% if excepciones %}
+  <div class="po-card"><h2>Registradas</h2><ul>
+  {% for e in excepciones %}
+    <li data-exc="{{ e.id }}">{{ tipos.get(e.tipo, e.tipo) }} · {{ e.fecha_desde }}{% if e.fecha_hasta != e.fecha_desde %} → {{ e.fecha_hasta }}{% endif %}{% if e.inicio %} · {{ e.inicio }}–{{ e.fin }}{% endif %}
+      <form method="POST" style="display:inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="accion" value="quitar"><input type="hidden" name="exc_id" value="{{ e.id }}">
+        <button class="btn btn-outline" style="padding:4px 10px;" {% if not puede_actuar %}disabled{% endif %}>Quitar</button></form></li>
+  {% endfor %}</ul></div>
+  {% endif %}
+</div>
+{% endblock %}

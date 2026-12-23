@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Saldos — Admin NomadCuts{% endblock %}
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab">
+    <div><span class="tag">Operación</span><h1>Saldos y respuesta de profesionales</h1>
+      <p class="sg-nota">Lo que cada profesional debe entregar por efectivo que cobró. Aquí no se mueve dinero: verificas lo que ya recibiste.</p></div>
+    <a class="btn btn-outline" href="{{ url_for('admin_liquidaciones') }}">Liquidaciones</a>
+  </div>
+  {% if not disponible %}<div class="sg-aviso" role="note">Necesita la migración 0022 y el piloto UX-03. Sin ellos no cambia nada.</div>
+  {% else %}
+  {% if error %}<div class="adm-err" role="alert" data-error>{{ error }}</div>{% endif %}
+  {% if ok %}<div class="sg-aviso ok" role="status">Registrado.</div>{% endif %}
+
+  <section class="sg-sec" id="abonos"><h2>Abonos por verificar</h2>
+    {% for a in t.abonos %}
+    <div class="pr-caja" data-abono="{{ a.id }}"><h3>{{ a.nombre }} · {{ f(a.importe_centavos) }}</h3>
+      <p class="sg-nota">{{ METODOS[a.metodo] }}{% if a.referencia %} · referencia {{ a.referencia }}{% endif %} · registrado {{ a.registrado_en[:10]|fecha_legible }}, {{ a.registrado_en[11:16]|hora_legible }} · esperando hace {{ a.espera }} min · revisar antes de {{ a.revision[:10]|fecha_legible }}, {{ a.revision[11:16]|hora_legible }}</p>
+      <form method="POST" class="sg-botones">{{ csrf() }}<input type="hidden" name="id" value="{{ a.id }}"><button class="btn btn-primary adm-btn" name="accion" value="verificar">Lo recibí: verificar</button></form>
+      <form method="POST" class="sg-botones" style="margin-top:8px;">{{ csrf() }}<input type="hidden" name="id" value="{{ a.id }}"><input type="hidden" name="accion" value="rechazar">
+        <input name="motivo" required maxlength="200" placeholder="Motivo si no coincide" aria-label="Motivo del rechazo"><button class="btn btn-outline adm-btn">No coincide</button></form></div>
+    {% else %}<p class="sg-nota">No hay abonos esperando.</p>{% endfor %}
+  </section>
+
+  {% if t.afectadas %}<section class="sg-sec" id="afectadas"><h2>Solicitudes detenidas por una pausa</h2>
+    <ul>{% for a in t.afectadas %}<li data-afectada="{{ a.propuesta_id }}"><a href="{{ url_for('admin_cita', cita_id=a.cita_id) }}#asignacion">Cita #{{ a.cita_id }}</a> · {{ a.etapa_txt or a.etapa }}{% if a.estado != 'abierta' %} · resuelta{% endif %}</li>{% endfor %}</ul>
+    <p class="sg-nota">Las que ambos ya habían aceptado las decides tú en la ficha; el cliente puede elegir a otra persona.</p></section>{% endif %}
+
+  <section class="sg-sec" id="personas"><h2>Por profesional</h2>
+    {% if t.filas %}<div><table class="sg-tabla nc-apilable"><thead><tr><th>Profesional</th><th>Por entregar</th><th>En revisión</th><th>A su favor</th><th>Pausas</th></tr></thead><tbody>
+    {% for p in t.filas %}<tr data-persona="{{ p.pid }}"><td data-l="Profesional">{{ p.nombre }}{% if p.pendiente %} <span class="adm-badge">En pausa</span>{% endif %}</td><td data-l="Por entregar" data-pendiente="{{ p.pendiente }}">{{ f(p.pendiente) }}</td><td data-l="En revisión">{{ f(p.por_verificar) }}</td><td data-l="A su favor">{{ f(p.a_favor) }}</td><td data-l="Pausas">{{ p.pausas }} · {{ p.pausa_min }} min</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<p class="sg-nota">Nadie tiene saldos.</p>{% endif %}
+    {% if t.sin_cierre %}<p class="sg-nota" data-sin-cierre="{{ t.sin_cierre }}">{{ t.sin_cierre }} cita(s) completada(s) sin un cierre validado: no generan saldo hasta que lo valides.</p>{% endif %}
+  </section>
+
+  {% if t.obligaciones %}<section class="sg-sec" id="citas"><h2>Detalle por cita</h2>
+    {% for o in t.obligaciones %}
+    <details class="pr-caja" data-obligacion="{{ o.id }}" data-estado="{{ o.estado }}" {{ 'open' if o.estado == 'en_revision' }}><summary>{{ o.nombre }} · cita #{{ o.cita_id }} · {{ {'exigible': 'faltan ' ~ f(o.falta), 'en_revision': 'en revisión', 'saldada': 'saldada', 'anulada': 'anulada'}[o.estado] }}</summary>
+      <p class="sg-nota">Importe {{ f(o.importe_centavos) }} · abonado {{ f(o.abonado_centavos) }}{% if o.causa %} · {{ o.causa_txt }}{% endif %}{% if o.motivo %} · «{{ o.motivo }}»{% endif %} · <a href="{{ url_for('admin_cita', cita_id=o.cita_id) }}">Ver cita</a></p>
+      {% if o.estado == 'en_revision' and o.manual %}<form method="POST" class="sg-botones">{{ csrf() }}<input type="hidden" name="accion" value="resolver"><input type="hidden" name="id" value="{{ o.id }}">
+        <select name="decision" aria-label="Decisión"><option value="mantener">Mantener el saldo</option><option value="anular">Anular el saldo</option></select>
+        <input name="motivo" required maxlength="200" placeholder="Motivo" aria-label="Motivo de la decisión"><button class="btn btn-outline adm-btn">Resolver</button></form>{% endif %}
+    </details>{% endfor %}</section>{% endif %}
+
+  {% if t.verificados %}<section class="sg-sec"><details><summary>Abonos verificados ({{ t.verificados|length }})</summary>
+    {% for a in t.verificados %}<form method="POST" class="sg-botones" style="margin-top:8px;">{{ csrf() }}<input type="hidden" name="accion" value="anular"><input type="hidden" name="id" value="{{ a.id }}">
+      <span>{{ a.nombre }} · {{ f(a.importe_centavos) }} · {{ METODOS[a.metodo] }}</span><input name="motivo" required maxlength="200" placeholder="Motivo para anular" aria-label="Motivo para anular"><button class="btn btn-outline adm-btn">Anular</button></form>{% endfor %}</details></section>{% endif %}
+
+  <section class="sg-sec" id="indicadores"><h2>Cómo va la elección</h2>
+    <form method="GET" class="sg-botones"><label>Desde <input type="date" name="desde" value="{{ desde }}"></label><label>Hasta <input type="date" name="hasta" value="{{ hasta }}"></label><button class="btn btn-outline adm-btn">Ver</button></form>
+    <table class="sg-tabla" data-indicadores><tbody>
+      <tr><th>Citas completadas / solicitadas</th><td>{{ i.completadas }} / {{ i.solicitudes }}</td></tr>
+      <tr><th>Solicitudes aceptadas por el profesional</th><td>{{ i.aceptadas }} / {{ i.propuestas }}</td></tr>
+      <tr><th>Tiempo hasta aceptar (mediana)</th><td>{{ '%g min'|format(i.mediana_respuesta) if i.mediana_respuesta is not none else 'Sin datos' }}</td></tr>
+      <tr><th>Tiempo hasta responder, sí o no (mediana)</th><td>{{ '%g min'|format(i.mediana_cualquiera) if i.mediana_cualquiera is not none else 'Sin datos' }} · {{ i.respondidas }} respuesta(s)</td></tr>
+      <tr><th>Declinadas · vencidas</th><td>{{ i.declinadas }} · {{ i.vencidas }}</td></tr>
+      <tr><th>Pausas por saldo en el periodo</th><td>{{ i.pausas }} · {{ i.afectadas }} solicitud(es) afectada(s) en {{ i.episodios_afectados }} episodio(s)</td></tr>
+      <tr><th>En pausa ahora mismo</th><td>{{ i.pausados }}</td></tr>
+      <tr><th>Comisión recibida / generada</th><td>{{ f(i.comision_recibida) }} / {{ f(i.comision) }}{% if i.sin_liquidar %} · {{ i.sin_liquidar }} cita(s) sin datos completos{% endif %}</td></tr>
+      <tr><th>Vuelven en 45 días</th><td>{{ '%d de %d'|format(i.repeticion.vuelven, i.repeticion.base) if i.repeticion.base else 'Sin clientes evaluables' }}</td></tr>
+    </tbody></table>
+    <p class="sg-nota">La puntualidad está en <a href="{{ url_for('admin_operacion') }}">Operación</a>. Para comparar planes, abre el <a href="{{ url_for('admin_simulador') }}">simulador</a>.</p>
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

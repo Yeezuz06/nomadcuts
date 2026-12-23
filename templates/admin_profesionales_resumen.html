@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Resumen del piloto — Admin NomadCuts{% endblock %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab">
+    <div>
+      <span class="tag">Profesionales · Resumen del piloto</span>
+      <h1>Resumen del piloto</h1>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('admin_profesionales') }}">← Profesionales</a>
+  </div>
+  <form method="GET" class="pr-filtros">
+    <div class="adm-field"><label for="desde">Desde</label><input type="date" id="desde" name="desde" value="{{ desde or '' }}"></div>
+    <div class="adm-field"><label for="hasta">Hasta</label><input type="date" id="hasta" name="hasta" value="{{ hasta or '' }}"></div>
+    <button class="btn btn-outline adm-btn">Filtrar</button>
+  </form>
+
+  <h2 class="sg-paso">Por fecha de propuesta</h2>
+  <div class="sg-kpis">
+    <div data-k="propuestas"><b>{{ r.propuestas }}</b><span>Propuestas ({{ r.citas_propuestas }} cita(s))</span></div>
+    <div data-k="aceptadas"><b>{{ r.aceptadas }}</b><span>Aceptaciones registradas</span></div>
+    <div data-k="rechazadas"><b>{{ r.rechazadas }}</b><span>Rechazos</span></div>
+    <div data-k="pendientes"><b>{{ r.pendientes }}</b><span>Esperando respuesta ({{ r.sin_respuesta }} sin respuesta · {{ r.por_confirmar }} por confirmar)</span></div>
+    <div data-k="retiradas"><b>{{ r.retiradas }}</b><span>Retiradas o sin efecto</span></div>
+  </div>
+  <p class="sg-nota">Rechazos por motivo:
+    {% for k, n in P.MOTIVOS_RECHAZO.items() %}<span data-motivo="{{ k }}">{{ n }} <b>{{ r.motivos.get(k, 0) }}</b></span>{{ ' · ' if not loop.last }}{% endfor %}</p>
+
+  <h2 class="sg-paso" style="margin-top:24px;">Por fecha de servicio</h2>
+  <div class="sg-kpis">
+    <div data-k="delegadas"><b>{{ r.delegadas_completadas }}</b><span>Citas delegadas completadas</span></div>
+    <div data-k="clientes"><b>{{ r.clientes_invitados }}</b><span>Clientes únicos atendidos por invitados</span></div>
+  </div>
+  <p class="sg-nota">Cantidades, sin clasificaciones de desempeño: con muestras pequeñas no permiten comparar a nadie.
+    Un rechazo seguido de la aceptación de otra persona cuenta como dos propuestas y una sola cita.</p>
+</div>
+{% endblock %}

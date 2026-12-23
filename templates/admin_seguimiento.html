@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}Seguimiento — Admin NomadCuts{% endblock %}
+
+{% block content %}
+{% include '_seguimiento_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab">
+    <div>
+      <span class="tag">Panel · Seguimiento</span>
+      <h1>Clientes para seguimiento</h1>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('admin_seguimiento_resultados') }}">¿Regresaron? →</a>
+  </div>
+
+  {% if aviso %}
+  <div class="sg-aviso {{ 'ok' if request.args.get('aviso') in ('ok', 'enviado') }}" role="status">{{ aviso }}</div>
+  {% endif %}
+
+  {% if not disponible %}
+  <div class="sg-aviso" role="note">{{ S.MENSAJES.sin_migracion }}</div>
+  {% endif %}
+
+  <p class="adm-hint">Clientes cuya última visita completada fue hace {{ umbral }} días o más, sin cita abierta,
+    sin posponer y sin contacto en este ciclo. Se revalida al preparar el mensaje.</p>
+
+  {% if lista %}
+  <div class="sg-lista" data-seguimiento="{{ lista|length }}">
+    {% for f in lista %}
+    <div class="sg-item" data-tel="{{ f.tel }}">
+      <div>
+        <h3><a href="{{ url_for('admin_cliente', tel=f.tel) }}#seguimiento">{{ f.nombre or 'Sin nombre' }}</a></h3>
+        <div class="sg-datos">
+          <span>Último servicio: <b>{{ f.servicio or 'Servicio' }}</b> · {{ f.ultima_visita }}</span>
+          <span><b>{{ f.dias }}</b> días</span>
+          <span>Próxima cita: <b>{{ f.proxima or '—' }}</b></span>
+          <span>Último contacto: <b>{{ f.ultimo_contacto[:10] if f.ultimo_contacto else 'nunca' }}</b></span>
+          {% if not f.autorizacion %}<span class="adm-badge gray">Preferencia sin registrar</span>{% endif %}
+        </div>
+      </div>
+      {% if disponible %}
+      <a class="btn btn-primary" href="{{ url_for('preparar_seguimiento', tel=f.tel) }}">Preparar WhatsApp</a>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="sg-vacio" data-seguimiento="0">
+    <strong>No hay clientes para seguimiento hoy.</strong><br>
+    Un cliente aparece aquí cuando han pasado {{ umbral }} días desde su último servicio <em>completado</em>
+    y no tiene una cita abierta, una cita pasada sin cerrar, una posposición vigente ni la marca «No contactar».
+    Las citas confirmadas que nadie cerró no cuentan como visita: ciérralas en
+    <a href="{{ url_for('admin') }}#por-cerrar">Por cerrar</a>.
+  </div>
+  {% endif %}
+
+  {% if recientes %}
+  <details class="sg-sec sg-mas" {% if not lista %}open{% endif %}>
+    <summary>Contactos registrados recientemente ({{ recientes|length }})</summary>
+    <table class="sg-tabla">
+      <tr><th>Cliente</th><th>Enviado</th><th class="opc">Próxima cita</th><th>Respuesta</th></tr>
+      {% for s in recientes %}
+      <tr>
+        <td><a href="{{ url_for('admin_cliente', tel=s.tel) }}#seguimiento">{{ s.nombre or s.tel_bonito }}</a></td>
+        <td>{{ s.enviado_en[:10] }}</td>
+        <td class="opc">{{ s.proxima or '—' }}</td>
+        <td>{% if s.respuesta_en %}✓ {{ s.respuesta_en[:10] }}{% else %}
+          <form method="POST" action="{{ url_for('seguimiento_contacto', sid=s.id, accion='respuesta') }}" style="margin:0;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-outline adm-btn">Respondió</button>
+          </form>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+  </details>
+  {% endif %}
+</div>
+{% endblock %}

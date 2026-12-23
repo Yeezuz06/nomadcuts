@@ -1,0 +1,37 @@
+{% extends "web/base_web.html" %}
+{% set privada = true %}
+{% block title %}Mi cuenta — NomadCuts{% endblock %}
+{% block content %}
+<section class="w-sec w-estrecho">
+  <h1>Mi cuenta</h1>
+  <p class="w-nota">La cuenta es opcional: puedes reservar sin ella y gestionar cada cita con su enlace.</p>
+  {% if aviso %}<p class="w-alerta" role="alert">{{ aviso }}</p>{% endif %}
+  {% if paso == 'verificar' %}
+  <form method="POST" action="/cuenta/crear" class="w-tarjeta w-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h2>Crea tu cuenta</h2>
+    <p class="w-nota">Te enviamos un código de 6 dígitos a tu WhatsApp. (En esta demo local el envío es simulado.)</p>
+    <label for="c-codigo">Código</label><input id="c-codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+    <label for="c-nombre">Nombre</label><input id="c-nombre" name="nombre" autocomplete="name">
+    <label for="c-clave">Contraseña (mínimo 10 caracteres)</label><input id="c-clave" name="clave" type="password" autocomplete="new-password" minlength="10" required>
+    <button class="w-btn w-btn-oro w-btn-full">Crear cuenta</button>
+  </form>
+  {% endif %}
+  <div class="w-dos">
+    <form method="POST" action="/cuenta/entrar" class="w-tarjeta w-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2>Entrar</h2>
+      <label for="e-tel">WhatsApp</label><input id="e-tel" name="telefono" type="tel" autocomplete="tel" required>
+      <label for="e-clave">Contraseña</label><input id="e-clave" name="clave" type="password" autocomplete="current-password" required>
+      <button class="w-btn w-btn-oro w-btn-full">Entrar</button>
+    </form>
+    <form method="POST" action="/cuenta/codigo" class="w-tarjeta w-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2>¿Primera vez?</h2>
+      <p class="w-nota">Verificamos que el número es tuyo con un código. Solo así verás tu historial.</p>
+      <label for="n-tel">WhatsApp</label><input id="n-tel" name="telefono" type="tel" autocomplete="tel" required>
+      <button class="w-btn w-btn-borde w-btn-full">Enviarme un código</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

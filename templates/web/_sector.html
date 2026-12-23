@@ -1,0 +1,11 @@
+{#- UX-03 · «¿Dónde te atendemos?». Sin JavaScript es una lista normal; web.js la convierte en un buscador accesible que
+    usa ESTAS mismas opciones y perdona errores de escritura (buscar-lugar.js): no hace peticiones y lo escrito no sale del
+    teléfono. Los sectores conocidos y cerrados también se encuentran: al elegirlos se explica y se puede avisar interés. -#}
+<div class="w-sector" data-sector {% if cartografia %}data-mapa="/sectores.json"{% endif %}>
+  <label for="b-sector" id="l-sector">¿Dónde te atendemos?</label>
+  <select id="b-sector" name="sector" required>
+    <option value="">Elige tu barrio, sector o corregimiento</option>
+    {% for s in sectores_todos %}{% set abierto = s.activo and s.zona_activa %}<option value="{{ s.id }}" data-nombre="{{ s.nombre }}" data-otros="{{ s.otros }}" {{ 'data-cerrado' if not abierto }} data-detalle="{{ s.tipo_txt }}{% if s.referencia %} · {{ s.referencia }}{% endif %}" data-extra="{{ 'Traslado +$%.2f'|format(s.recargo_centavos / 100) if s.recargo_centavos else 'Sin recargo de traslado' }}" {{ 'selected' if sector_sel and sector_sel.id == s.id }}>{{ s.etiqueta }}{% if not abierto %} (aún no llegamos){% elif s.recargo_centavos %} (+${{ '%.2f'|format(s.recargo_centavos / 100) }}){% endif %}</option>{% endfor %}
+    <option value="otro" {{ 'selected' if sin_sector }}>No encuentro mi sector</option>
+  </select>
+</div>

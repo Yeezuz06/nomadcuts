@@ -1,0 +1,10 @@
+{#- UX-05 · opciones de quien reserva con su cuenta. Nada viene marcado. `cta` = app._extras_cuenta.
+    UX-05.1 · `estilo_para` acredita a quién se mostró la casilla: si cambia la persona o la ficha, vuelve sin marcar. -#}
+<input type="hidden" name="cuenta" value="{{ cta.cuenta }}">
+<label class="w-casilla"><input type="checkbox" name="guardar_direccion" value="1" {{ 'checked' if form.get('guardar_direccion') }}><span>{% if cta.guardada %}Actualizar mi dirección guardada ({{ cta.guardada }}) con esta. Si no la marcas, la guardada no cambia y esta se usa solo en esta cita.{% else %}Guardar esta dirección para la próxima vez. Si no la marcas, se usa solo en esta cita.{% endif %}</span></label>
+{% if cta.decidir_de_nuevo %}<p class="w-nota" role="status" data-decidir-de-nuevo>{{ 'Cambió la persona o tu ficha. Tu estilo no se compartirá con ' ~ cta.nombre ~ ' salvo que lo marques ahora.' if cta.ficha else 'Tu estilo no se compartirá todavía. Podrás decidirlo cuando sepas quién te atiende.' }}</p>{% endif %}
+{% if cta.ficha %}
+<input type="hidden" name="estilo_para" value="{{ cta.para }}">
+<label class="w-casilla" data-compartir><input type="checkbox" name="compartir_estilo" value="1" {{ 'checked' if cta.marcada }}><span>Compartir mi estilo con {{ cta.nombre }} para esta cita. Lo verá cuando se confirme.</span></label>
+<details class="w-detalle" data-sensible="lo-que-vera"><summary>Ver lo que verá</summary><dl class="w-dl">{% for n, v in cta.lineas %}<dt>{{ n }}</dt><dd>{{ v }}</dd>{% endfor %}</dl></details>
+{% endif %}

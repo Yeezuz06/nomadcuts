@@ -1,0 +1,22 @@
+{% extends "web/base_web.html" %}
+{% block title %}{{ p.nombre }} — Barbero NomadCuts{% endblock %}
+{% block meta_desc %}{{ p.nombre }}, barbero de NomadCuts a domicilio en Panamá.{% if p.especialidades %} Especialidades: {{ p.especialidades|join(', ') }}.{% endif %}{% endblock %}
+{% block content %}
+<section class="w-sec">
+  <p class="w-migas"><a href="/#disponibilidad" data-volver>← Volver a la reserva</a></p>
+  <div class="w-perfil">{% if p.foto %}<img src="/portafolio/{{ p.foto }}" alt="Foto de {{ p.nombre }}" width="112" height="112" data-foto-perfil>{% endif %}
+  <h1>{{ p.nombre }}</h1></div>
+  {% if p.especialidades %}<p class="w-chips">{% for e in p.especialidades %}<span class="w-chip">{{ e }}</span>{% endfor %}</p>{% endif %}
+  {% if p.descripcion %}<p class="w-lead">{{ p.descripcion }}</p>{% endif %}
+  {% if p.zonas %}<p><span class="w-dim">Zonas:</span> {{ p.zonas|join(', ') }}</p>{% endif %}
+  <h2>Trabajos</h2>
+  {% if p.imagenes %}<div class="w-galeria">{% for i in p.imagenes %}<img src="/portafolio/{{ i.id }}" alt="{{ i.descripcion or ('Trabajo de ' ~ p.nombre) }}" loading="lazy" width="320" height="320">{% endfor %}</div>
+  {% else %}<div class="w-vacio"><p>Pronto verás aquí trabajos autorizados.</p></div>{% endif %}
+  {% if p.proximos %}<h2>Próximos horarios</h2>
+  {#- UX-02: fechas y horas legibles; cada enlace abre la disponibilidad con la misma fecha, servicio y profesional -#}
+  <ul class="w-alternativas" data-proximos>{% for d in p.proximos %}<li><a href="/disponibilidad?{{ {'fecha': d.fecha, 'servicio': d.servicio or '', 'profesional': p.slug}|urlencode }}" data-fecha="{{ d.fecha }}">{{ d.fecha|fecha_legible }}</a> · {% for h in d.horas %}<time datetime="{{ d.fecha }}T{{ h }}">{{ h|hora_legible }}</time>{{ ', ' if not loop.last }}{% endfor %}</li>{% endfor %}</ul>
+  {% if p.proximos and p.proximos[0].servicio %}<p class="w-dim" style="font-size:13px;">Horarios para {{ p.proximos[0].servicio.split('—')[0].strip() }}. Otros servicios pueden tener otra duración.</p>{% endif %}{% endif %}
+  <p><a class="w-btn w-btn-oro" href="/disponibilidad?profesional={{ p.slug }}">Ver disponibilidad con {{ p.nombre }}</a></p>
+  {% if p.resenas %}<h2>Reseñas verificadas</h2><div class="w-resenas">{% for r in p.resenas %}<figure class="w-tarjeta"><div class="w-estrellas" aria-label="{{ r.estrellas }} de 5">{{ '★' * r.estrellas }}</div>{% if r.comentario %}<blockquote>{{ r.comentario }}</blockquote>{% endif %}<figcaption>{{ r.nombre }} · {{ r.servicio }}</figcaption></figure>{% endfor %}</div>{% endif %}
+</section>
+{% endblock %}

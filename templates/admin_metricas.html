@@ -1,0 +1,352 @@
+{% extends "base.html" %}
+{% block title %}Métricas — Admin NomadCuts{% endblock %}
+
+{% macro pct(v) -%}{% if v is none %}Sin datos{% else %}{{ '%.0f'|format(v * 100) }}%{% endif %}{%- endmacro %}
+{% macro dinero(cent) -%}{% if cent is none %}Sin datos{% else %}${{ '{:,.2f}'.format(cent / 100) }}{% endif %}{%- endmacro %}
+{% macro fecha_larga(d) -%}{{ d.day }} {{ ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][d.month - 1] }} {{ d.year }}{%- endmacro %}
+
+{% macro barras(dist, vacio) %}
+  {% if dist.total %}
+  <ul class="mx-bars" role="list">
+    {% for g in dist.grupos %}
+    <li>
+      <span class="mx-bar-label">{{ g.grupo|capitalize }}</span>
+      <span class="mx-bar-track" aria-hidden="true"><span class="mx-bar-fill{% if g.grupo == 'desconocido' %} mx-muted{% endif %}" style="width:{{ (g.proporcion * 100)|round(1) }}%"></span></span>
+      <span class="mx-bar-value">{{ g.cantidad }} <small>· {{ '%.0f'|format(g.proporcion * 100) }}%</small></span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="mx-empty-inline">{{ vacio }}</p>
+  {% endif %}
+{% endmacro %}
+
+{% block content %}
+<style>
+  .mx-wrap { padding-top: 96px; padding-bottom: 80px; }
+  .mx-sec { margin-bottom: 48px; }
+  .mx-h2 { font-family: var(--font-d); font-size: 24px; font-weight: 500; margin-bottom: 6px; }
+  .mx-note { color: var(--muted); font-size: 12px; line-height: 1.5; margin-bottom: 16px; }
+  .mx-periodo { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .mx-rango { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 4px 0 8px; }
+  .mx-rango label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--muted);
+                    letter-spacing: .06em; text-transform: uppercase; }
+  .mx-rango input { background: var(--bg-2); border: 1px solid var(--border); color: var(--text);
+                    padding: 8px 10px; font: inherit; font-size: 13px; color-scheme: dark; }
+  .mx-rango button { font-size: 12px; padding: 9px 16px; }
+  .mx-rango[hidden] { display: none; }
+  .mx-actual { color: var(--text); font-size: 14px; margin-bottom: 28px; }
+  .mx-actual small { color: var(--muted); }
+  .mx-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px;
+             background: var(--border); border: 1px solid var(--border); }
+  .mx-kpi { background: var(--bg-2); padding: 18px 18px 16px; min-height: 104px; display: flex; flex-direction: column; gap: 6px; }
+  .mx-kpi b { font-size: 28px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .mx-kpi b.mx-sin { font-size: 16px; font-weight: 500; color: var(--muted); }
+  .mx-kpi span { color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .mx-kpi em { color: var(--gold); font-style: normal; font-size: 11px; }
+  .mx-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .mx-card { background: var(--bg-2); border: 1px solid var(--border); padding: 22px; min-width: 0; }
+  .mx-card h3 { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+                color: var(--muted); margin-bottom: 16px; }
+  .mx-ret { display: flex; gap: 24px; align-items: baseline; flex-wrap: wrap; }
+  .mx-ret b { font-size: 44px; font-weight: 600; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .mx-ret b.mx-sin { font-size: 22px; color: var(--muted); }
+  .mx-ret dl { display: grid; grid-template-columns: auto auto; gap: 4px 14px; font-size: 13px; }
+  .mx-ret dt { color: var(--muted); } .mx-ret dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .mx-cols { display: flex; align-items: flex-end; gap: 3px; height: 160px; padding-top: 8px;
+             border-bottom: 1px solid var(--border); }
+  .mx-col { flex: 1 1 0; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+  .mx-col i { display: block; background: var(--gold); min-height: 1px; opacity: .9; }
+  .mx-col i.mx-cero { background: var(--border); }
+  .mx-ejes { display: flex; gap: 3px; margin-top: 6px; overflow: hidden; }
+  .mx-ejes span { flex: 1 1 0; font-size: 10px; color: var(--muted); white-space: nowrap; overflow: visible; min-width: 0; }
+  .mx-split { display: flex; height: 14px; border: 1px solid var(--border); margin: 6px 0 12px; }
+  .mx-split .n { background: var(--gold); } .mx-split .r { background: var(--gold-dim); }
+  .mx-leyenda { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13px; }
+  .mx-leyenda i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; }
+  .mx-bars { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+  .mx-bars li { display: grid; grid-template-columns: minmax(88px, 30%) 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+  .mx-bar-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mx-bar-track { height: 8px; background: var(--bg-3, #1c1b18); }
+  .mx-bar-fill { display: block; height: 100%; background: var(--gold); }
+  .mx-bar-fill.mx-muted { background: var(--gold-dim); opacity: .6; }
+  .mx-bar-value { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mx-bar-value small { color: var(--muted); }
+  .mx-empty-inline { color: var(--muted); font-size: 13px; padding: 18px 0; }
+  .mx-empty { background: var(--bg-2); border: 1px dashed var(--border); padding: 40px 24px; text-align: center; margin-bottom: 40px; }
+  .mx-empty h2 { font-family: var(--font-d); font-size: 26px; font-weight: 500; margin-bottom: 8px; }
+  .mx-empty p { color: var(--muted); font-size: 14px; max-width: 520px; margin: 0 auto 18px; }
+  .mx-fin .mx-kpi b { color: var(--gold); }
+  .mx-k2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 720px) { .mx-k3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .mx-hoy { margin-top: 26px; padding: 4px 16px 16px; border: 1px dashed var(--line, rgba(255,255,255,.18)); }
+  .mx-link { color: var(--gold, #c9a961); text-decoration: none; font-weight: 600; }
+  .mx-sub3 { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 22px 0 10px; }
+  .mx-acc { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  .mx-acc ul { list-style: none; padding: 0; margin: 0 0 14px; font-size: 13px; }
+  .mx-acc li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); }
+  .mx-acc li span { color: var(--muted); white-space: nowrap; }
+  .mx-acc .mx-num { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; margin-bottom: 8px; }
+  .mx-link { color: var(--gold); font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+  .mx-link:hover { text-decoration: underline; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (min-width: 980px) {
+    .mx-kpis { grid-template-columns: repeat(5, 1fr); }
+    .mx-fin .mx-kpis { grid-template-columns: repeat(4, 1fr); }
+    .mx-fin .mx-k4 { grid-template-columns: repeat(4, 1fr); }
+  }
+  a.mx-kpi:hover { background: #1a1916; }
+  @media (max-width: 560px) {
+    .mx-wrap { padding-top: 84px; }
+    .mx-kpis { grid-template-columns: 1fr 1fr; }
+    .mx-kpi { padding: 14px; min-height: 92px; }
+    .mx-kpi b { font-size: 22px; }
+    .mx-card { padding: 16px; }
+    .mx-cols { height: 120px; gap: 1px; overflow: hidden; }
+    .mx-ejes { gap: 1px; }
+    .mx-bars li { grid-template-columns: 1fr auto; }
+    .mx-bar-track { grid-column: 1 / -1; grid-row: 2; }
+    .mx-ret b { font-size: 36px; }
+  }
+  .mx-fin .mx-kpis.mx-k2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (min-width: 720px) { .mx-fin .mx-kpis.mx-k3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
+
+<div class="container mx-wrap">
+  <div class="adm-top">
+    <div>
+      <span class="tag">Panel · Inteligencia de negocio</span>
+      <h1>Métricas</h1>
+    </div>
+    <div class="adm-actions">
+      <a href="{{ url_for('admin_clientes') }}" class="btn btn-outline">Clientes</a>
+      <a href="{{ url_for('admin_pagos', **periodo_args) }}" class="btn btn-outline">Pagos</a>
+      <a href="{{ url_for('admin_historial') }}" class="btn btn-outline">Historial</a>
+      <a href="{{ url_for('admin') }}" class="btn btn-outline">← Panel</a>
+    </div>
+  </div>
+
+  <!-- Filtro de periodo -->
+  <nav class="mx-periodo" aria-label="Periodo">
+    {% for k, n in periodos %}
+      {% if k == 'rango' %}
+      <a class="adm-chip {% if clave == 'rango' %}on{% endif %}" href="?p=rango{% if rango_desde %}&desde={{ rango_desde }}&hasta={{ rango_hasta }}{% endif %}" id="chip-rango"
+         {% if clave == 'rango' %}aria-current="page"{% endif %}>{{ n }}</a>
+      {% else %}
+      <a class="adm-chip {% if clave == k %}on{% endif %}" href="?p={{ k }}" {% if clave == k %}aria-current="page"{% endif %}>{{ n }}</a>
+      {% endif %}
+    {% endfor %}
+  </nav>
+  <form class="mx-rango" method="get" id="form-rango" {% if clave != 'rango' and not error %}hidden{% endif %}>
+    <input type="hidden" name="p" value="rango">
+    <label>Desde <input type="date" name="desde" value="{{ rango_desde or desde.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
+    <label>Hasta <input type="date" name="hasta" value="{{ rango_hasta or hasta.isoformat() }}" max="{{ hoy.isoformat() }}" required></label>
+    <button type="submit" class="btn btn-outline">Aplicar</button>
+  </form>
+  {% if error %}<div class="adm-err" role="alert">{{ error }} Se muestran los últimos 30 días.</div>{% endif %}
+  <p class="mx-actual">
+    {% if desde == hasta %}{{ fecha_larga(desde) }}{% else %}{{ fecha_larga(desde) }} — {{ fecha_larga(hasta) }}{% endif %}
+    <small>· hora de Panamá · por fecha de la cita</small>
+  </p>
+
+  {% if not hay_datos %}
+  <div class="mx-empty">
+    <h2>Todavía no hay citas registradas</h2>
+    <p>Las métricas se calculan solo con citas reales. Cuando registres o recibas reservas, aquí verás clientes,
+       servicios, retención y canales. No se muestra ningún dato estimado.</p>
+    <a href="{{ url_for('admin_nueva_cita') }}" class="btn btn-primary" style="font-size:12px;">+ Registrar una cita</a>
+  </div>
+  {% endif %}
+
+  <!-- Acciones pendientes (01D: arriba, compactas; cada número abre la lista que lo explica) -->
+  <section class="mx-sec mx-acciones" aria-labelledby="t-acc" style="margin-bottom:28px;">
+    <h2 class="mx-h2" id="t-acc">Acciones pendientes</h2>
+    <div class="mx-kpis">
+      <a class="mx-kpi" href="{{ url_for('admin_seguimiento') }}" data-accion="seguimiento"><b>{{ acciones.recuperar|length }}</b><span>Para seguimiento<br><em>35 días o más desde su último servicio →</em></span></a>
+      <a class="mx-kpi" href="{{ url_for('admin') }}#por-cerrar" data-accion="por-cerrar"><b>{{ acciones.sin_cerrar|length }}</b><span>Citas por cerrar<br><em>a hoy · ya pasaron sin cerrar →</em></span></a>
+      <a class="mx-kpi" href="{{ url_for('admin_clientes', f='beneficio') }}" data-accion="beneficio"><b>{{ acciones.beneficio|length }}</b><span>Próximos a un beneficio<br><em>Tarjeta Nómada →</em></span></a>
+      <a class="mx-kpi" href="{{ url_for('admin') }}#por-revisar" data-accion="por-revisar"><b>{{ acciones.por_revisar + acciones.pendiente_pago }}</b><span>Solicitudes por revisar<br><em>{{ acciones.por_revisar }} por WhatsApp · {{ acciones.pendiente_pago }} pendientes de pago →</em></span></a>
+    </div>
+    <p class="mx-note" style="margin-top:8px;">Nada se envía automáticamente: cada enlace lleva a la herramienta del panel para que decidas.</p>
+  </section>
+
+  {% set nr = r.clientes_nuevos_y_recurrentes %}
+  {% set fr = r.frecuencia_de_visita %}
+  {% set cv = r.conversion %}
+  {% set ina = r.tasa_inasistencia %}
+  <!-- Indicadores principales -->
+  <section class="mx-sec" aria-labelledby="t-kpis">
+    <h2 class="mx-h2" id="t-kpis">Resumen del periodo</h2>
+    <div class="mx-kpis">
+      <div class="mx-kpi"><b>{{ r.clientes_unicos_atendidos.valor }}</b><span>Clientes únicos atendidos</span></div>
+      <div class="mx-kpi"><b>{{ nr.nuevos }}</b><span>Clientes nuevos<br><em>primera visita en el periodo</em></span></div>
+      <div class="mx-kpi"><b>{{ nr.recurrentes }}</b><span>Clientes recurrentes<br><em>ya habían venido antes</em></span></div>
+      <div class="mx-kpi"><b>{{ r.servicios_completados.valor }}</b><span>Servicios completados</span></div>
+      <div class="mx-kpi">
+        {% if r.retencion_45.valor is none %}<b class="mx-sin">Sin datos</b>{% else %}<b>{{ pct(r.retencion_45.valor) }}</b>{% endif %}
+        <span>Retención a 45 días<br><em>toda la historia · no cambia con el filtro</em></span></div>
+      <div class="mx-kpi">
+        {% if fr.visitas_por_cliente is none %}<b class="mx-sin">Sin datos</b>{% else %}<b>{{ '%.1f'|format(fr.visitas_por_cliente) }}</b>{% endif %}
+        <span>Visitas por cliente{% if fr.intervalo_promedio_dias is not none %}<br><em>cada {{ '%.0f'|format(fr.intervalo_promedio_dias) }} días en promedio</em>{% endif %}</span></div>
+      <div class="mx-kpi">
+        {% if cv.valor is none %}<b class="mx-sin">Sin datos</b>{% else %}<b>{{ pct(cv.valor) }}</b>{% endif %}
+        <span>Conversión de solicitudes resueltas<br><em>{{ cv.numerador }} de {{ cv.denominador }}{% if cv.abiertas %} · {{ cv.abiertas }} abiertas{% endif %}</em></span></div>
+      <div class="mx-kpi">
+        {% if ina.valor is none %}<b class="mx-sin">Sin datos</b>{% else %}<b>{{ pct(ina.valor) }}</b>{% endif %}
+        <span>Tasa de inasistencia<br><em>{{ ina.numerador }} de {{ ina.denominador }} citas que llegaron a su hora</em></span></div>
+      <div class="mx-kpi"><b>{{ r.tasa_cancelacion.numerador }}</b><span>Solicitudes rechazadas<br><em>de {{ r.tasa_cancelacion.denominador }} solicitudes del periodo</em></span></div>
+    </div>
+  </section>
+
+  <!-- Retención -->
+  {% set ret = r.retencion_45 %}
+  <section class="mx-sec" aria-labelledby="t-ret">
+    <h2 class="mx-h2" id="t-ret">Retención a 45 días</h2>
+    <p class="mx-note">Usa <strong>toda la historia hasta hoy</strong> y no cambia con el filtro de periodo. Un cliente es evaluable
+      cuando su primera visita fue hace al menos 45 días, y se considera retenido si volvió entre el día 1 y el 45.
+      Dos servicios del mismo día cuentan como una visita.</p>
+    <div class="mx-card mx-ret">
+      {% if ret.valor is none %}<b class="mx-sin">Sin datos</b>{% else %}<b>{{ pct(ret.valor) }}</b>{% endif %}
+      <dl>
+        <dt>Volvieron (numerador)</dt><dd>{{ ret.numerador }}</dd>
+        <dt>Evaluables (denominador)</dt><dd>{{ ret.denominador }}</dd>
+        <dt>En observación</dt><dd>{{ ret.en_observacion }}{% if ret.en_observacion_ya_volvieron %} · {{ ret.en_observacion_ya_volvieron }} ya volvieron{% endif %}</dd>
+      </dl>
+    </div>
+  </section>
+
+  <!-- Visualizaciones -->
+  <section class="mx-sec" aria-labelledby="t-vis">
+    <h2 class="mx-h2" id="t-vis">Evolución y distribución</h2>
+    <div class="mx-grid2">
+      <figure class="mx-card" style="margin:0;">
+        <h3>Servicios completados por {{ {'dia': 'día', 'semana': 'semana', 'mes': 'mes'}[serie.paso] }}</h3>
+        {% if r.servicios_completados.valor %}
+          {% set n = serie.puntos|length %}
+          {% set cada = ((n + 5) // 6) if n > 6 else 1 %}
+          <div class="mx-cols" role="img" aria-label="Servicios completados por {{ serie.paso }}: {% for p in serie.puntos %}{{ p.etiqueta }} {{ p.cantidad }}{% if not loop.last %}, {% endif %}{% endfor %}">
+            {% for p in serie.puntos %}
+            <div class="mx-col" title="{{ p.etiqueta }}: {{ p.cantidad }}"><i class="{% if not p.cantidad %}mx-cero{% endif %}" style="height:{{ ((p.cantidad / serie.maximo) * 100)|round(1) if serie.maximo else 0 }}%"></i></div>
+            {% endfor %}
+          </div>
+          <div class="mx-ejes" aria-hidden="true">
+            {% for p in serie.puntos %}<span>{% if loop.index0 % cada == 0 %}{{ p.etiqueta }}{% endif %}</span>{% endfor %}
+          </div>
+          <figcaption class="mx-note" style="margin:10px 0 0;">Máximo: {{ serie.maximo }} en un {{ {'dia': 'día', 'semana': 'semana', 'mes': 'mes'}[serie.paso] }}.</figcaption>
+        {% else %}
+          <p class="mx-empty-inline">No hubo servicios completados en este periodo.</p>
+        {% endif %}
+      </figure>
+
+      <figure class="mx-card" style="margin:0;">
+        <h3>Clientes nuevos frente a recurrentes</h3>
+        {% if nr.atendidos %}
+          {% set pn = (nr.nuevos / nr.atendidos * 100)|round(1) %}
+          <div class="mx-split" role="img" aria-label="{{ nr.nuevos }} nuevos y {{ nr.recurrentes }} recurrentes">
+            <span class="n" style="width:{{ pn }}%"></span><span class="r" style="width:{{ 100 - pn }}%"></span>
+          </div>
+          <div class="mx-leyenda">
+            <span><i style="background:var(--gold)"></i>Nuevos · {{ nr.nuevos }}</span>
+            <span><i style="background:var(--gold-dim)"></i>Recurrentes · {{ nr.recurrentes }}</span>
+          </div>
+          <figcaption class="mx-note" style="margin:14px 0 0;">De {{ nr.atendidos }} clientes atendidos en el periodo.</figcaption>
+        {% else %}
+          <p class="mx-empty-inline">No hubo clientes atendidos en este periodo.</p>
+        {% endif %}
+      </figure>
+
+      <figure class="mx-card" style="margin:0;">
+        <h3>Servicios por tipo</h3>
+        {{ barras(r.por_servicio, 'No hubo servicios completados en este periodo.') }}
+      </figure>
+
+      <figure class="mx-card" style="margin:0;">
+        <h3>Canal de adquisición</h3>
+        <p class="mx-note">Cómo conocieron NomadCuts los clientes cuya primera visita fue en el periodo. Solo se afirma con
+          evidencia (respuesta del cliente o referido registrado); el resto es «desconocido».</p>
+        {{ barras(r.por_canal_adquisicion, 'Ningún cliente tuvo su primera visita en este periodo.') }}
+      </figure>
+
+      <figure class="mx-card" style="margin:0;">
+        <h3>Canal de reserva</h3>
+        <p class="mx-note">Por dónde se reservaron los servicios completados (no es lo mismo que cómo nos conocieron).</p>
+        {{ barras(r.por_canal_reserva, 'No hubo servicios completados en este periodo.') }}
+      </figure>
+    </div>
+  </section>
+
+  <!-- Información financiera -->
+  <section class="mx-sec mx-fin" aria-labelledby="t-fin">
+    <h2 class="mx-h2" id="t-fin">Información financiera</h2>
+    {% if not finanzas %}
+    <p class="mx-note">Los valores se calculan con el <strong>precio acordado</strong> de cada cita. No representan dinero cobrado:
+      todavía no existe registro de pagos.</p>
+    <div class="mx-kpis">
+      <div class="mx-kpi"><b>{{ dinero(valor.valor_centavos) }}</b><span>Valor de servicios completados<br><em>{{ valor.servicios }} servicios en el periodo{% if valor.sin_precio %} · {{ valor.sin_precio }} sin precio{% endif %}</em></span></div>
+      <div class="mx-kpi">{% if valor.ticket_centavos is none %}<b class="mx-sin">Sin datos</b>{% else %}<b>{{ dinero(valor.ticket_centavos) }}</b>{% endif %}<span>Ticket promedio<br><em>de servicios completados</em></span></div>
+      <div class="mx-kpi"><b>{{ dinero(futuras.valor_centavos) }}</b><span>Valor de reservas confirmadas futuras<br><em>{{ futuras.reservas }} citas · a hoy · no asume cobro</em></span></div>
+      <div class="mx-kpi"><b class="mx-sin">Sin registro de pagos</b><span>Ingresos efectivamente cobrados<br><em>disponible desde la fase de pagos</em></span></div>
+    </div>
+    {% else %}
+    {% set fz = finanzas %}
+    <p class="mx-note">Registro de pagos desde <strong>{{ fz.registro_desde or '—' }}</strong>. Antes de esa fecha no se asumen cobros ni deudas:
+      las citas anteriores muestran su valor acordado y un saldo desconocido.</p>
+
+    <h3 class="mx-sub3">Cobros del periodo · por fecha del movimiento</h3>
+    <div class="mx-kpis mx-k4">
+      <div class="mx-kpi" data-total-recibido="{{ fz.recibido }}"><b>{{ formatear(fz.recibido) }}</b><span>Total recibido<br><em>{{ fz.movimientos }} movimientos recibidos</em></span></div>
+      <div class="mx-kpi"><b>{{ formatear(fz.reembolsos) }}</b><span>Reembolsos<br><em>incluye excedentes devueltos</em></span></div>
+      <div class="mx-kpi"><b>{{ formatear(fz.neto) }}</b><span>Cobrado neto<br><em>recibido − reembolsos</em></span></div>
+      <div class="mx-kpi"><b>{{ formatear(fz.depositos) }}</b><span>Depósitos recibidos<br><em>anticipos del periodo</em></span></div>
+    </div>
+    <p class="mx-note" style="margin-top:10px;"><a class="mx-link" href="{{ url_for('admin_pagos', **periodo_args) }}">Ver los movimientos de este periodo en Pagos →</a></p>
+
+    <h3 class="mx-sub3">Servicios del periodo · por fecha de realización</h3>
+    <div class="mx-kpis mx-k2">
+      <div class="mx-kpi"><b>{{ dinero(valor.valor_centavos) }}</b><span>Valor de servicios completados<br><em>{{ valor.servicios }} servicios · precio acordado</em></span></div>
+      <div class="mx-kpi">{% if valor.ticket_centavos is none %}<b class="mx-sin">Sin datos</b>{% else %}<b>{{ dinero(valor.ticket_centavos) }}</b>{% endif %}<span>Ticket promedio<br><em>de servicios completados</em></span></div>
+    </div>
+
+    <section class="mx-hoy" aria-labelledby="mx-saldos-hoy">
+      <h3 class="mx-sub3" id="mx-saldos-hoy">Saldos a hoy · desde el inicio del registro ({{ fz.registro_desde or '—' }})</h3>
+      <p class="mx-note">Foto a la fecha de hoy: <strong>no depende del periodo seleccionado</strong>. Mismo criterio que la ficha de cada cita.</p>
+      <div class="mx-kpis mx-k3">
+        <div class="mx-kpi" data-saldo-pendiente="{{ fz.saldos.pendiente }}"><b>{{ formatear(fz.saldos.pendiente) }}</b><span>Saldos pendientes<br><em>{{ fz.saldos.citas_con_saldo }} servicios completados con saldo</em></span></div>
+        <div class="mx-kpi"><b>{{ formatear(fz.saldos.a_favor) }}</b><span>Saldo a favor de clientes<br><em>{{ fz.saldos.citas_a_favor }} citas con excedente por devolver</em></span></div>
+        <div class="mx-kpi"><b>{{ fz.saldos.citas_sin_evidencia }}</b><span>Servicios con saldo desconocido<br><em>anteriores al registro · no se asume deuda</em></span></div>
+      </div>
+    </section>
+
+    <h3 class="mx-sub3">Reservas confirmadas futuras · a hoy</h3>
+    <div class="mx-kpis mx-k4">
+      <div class="mx-kpi"><b>{{ formatear(fz.proyectadas.valor) }}</b><span>Valor acordado<br><em>{{ fz.proyectadas.citas }} citas{% if fz.proyectadas.sin_precio %} · {{ fz.proyectadas.sin_precio }} sin precio{% endif %}</em></span></div>
+      <div class="mx-kpi"><b>{{ formatear(fz.proyectadas.anticipos) }}</b><span>Anticipos ya recibidos</span></div>
+      <div class="mx-kpi"><b>{{ formatear(fz.proyectadas.por_cobrar) }}</b><span>Proyectado por cobrar<br><em>descontando anticipos · no asume cobro</em></span></div>
+      <a class="mx-kpi" href="{{ url_for('admin_pagos', **periodo_args) }}"><b>→</b><span>Ver todos los pagos<br><em>filtros por método, estado y cita</em></span></a>
+    </div>
+
+    <figure class="mx-card" style="margin:16px 0 0;">
+      <h3>Cobros por método de pago</h3>
+      {% if fz.por_metodo.total %}
+      <ul class="mx-bars" role="list">
+        {% for g in fz.por_metodo.grupos %}
+        <li><span class="mx-bar-label">{{ g.grupo }}</span>
+          <span class="mx-bar-track" aria-hidden="true"><span class="mx-bar-fill" style="width:{{ (g.proporcion * 100)|round(1) }}%"></span></span>
+          <span class="mx-bar-value">{{ formatear(g.centavos) }} <small>· {{ g.cantidad }} mov. · {{ '%.0f'|format(g.proporcion * 100) }}%</small></span></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="mx-empty-inline">No hubo cobros recibidos en este periodo.</p>{% endif %}
+    </figure>
+    {% endif %}
+  </section>
+
+</div>
+<script>
+  (function () {
+    var chip = document.getElementById('chip-rango'), form = document.getElementById('form-rango');
+    if (chip && form) chip.addEventListener('click', function (e) {
+      if (form.hidden) { e.preventDefault(); form.hidden = false; form.querySelector('input[type=date]').focus(); }
+    });
+  })();
+</script>
+{% endblock %}

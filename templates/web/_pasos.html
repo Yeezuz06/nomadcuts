@@ -1,0 +1,1 @@
+<ol class="w-avance" aria-label="Pasos de la reserva">{% for t in ('Lugar y servicio', 'Hora y barbero', 'Tus datos') %}<li {{ 'class=hecho' if loop.index < paso }} {{ 'aria-current=step' if loop.index == paso }}>{{ t }}</li>{% endfor %}</ol>

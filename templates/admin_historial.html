@@ -115,6 +115,7 @@
           <td style="padding:8px 16px;">
             <form method="POST" action="{{ url_for('editar_precio', cita_id=c.id) }}"
                   style="display:flex;gap:6px;align-items:center;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="estado" value="{{ estado }}">
               <span style="color:var(--muted);">$</span>
               <input type="number" name="precio" step="0.01" min="0" value="{{ '%.2f'|format(c.precio or 0) }}"

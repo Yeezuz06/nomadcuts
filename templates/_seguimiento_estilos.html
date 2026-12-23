@@ -1,0 +1,52 @@
+<style>
+  /* 01D · seguimiento y bloque «Hoy» (solo panel) */
+  .sg-hoy { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--border);
+            border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 28px; }
+  .sg-hoy a { background: var(--bg-2); padding: 14px 12px; display: block; min-width: 0; }
+  .sg-hoy a:hover, .sg-hoy a:focus-visible { background: var(--bg-3); }
+  .sg-hoy b { display: block; font-size: 28px; font-weight: 700; line-height: 1.1; color: var(--gold);
+              font-variant-numeric: tabular-nums; }
+  .sg-hoy span { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.3; }
+  .sg-hoy a.cero b { color: var(--muted); }
+  .sg-cab { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+  .sg-cab h1 { font-family: var(--font-d); font-size: 32px; margin-top: 6px; }
+  .sg-lista { display: grid; gap: 1px; background: var(--border); border: 1px solid var(--border); margin-bottom: 28px; }
+  .sg-item { background: var(--bg-2); padding: 16px; display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; align-items: center; }
+  .sg-item h3 { font-size: 16px; font-weight: 600; margin: 0; }
+  .sg-datos { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .sg-datos b { color: var(--text); font-weight: 600; }
+  .sg-item .btn { white-space: nowrap; }
+  .sg-aviso { border: 1px solid var(--border); border-left: 3px solid var(--gold); background: var(--bg-2);
+              padding: 12px 14px; font-size: 14px; margin-bottom: 20px; }
+  .sg-aviso.ok { border-left-color: #4CAF50; }
+  .sg-vacio { background: var(--bg-2); border: 1px dashed var(--border); padding: 22px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+  .sg-form { display: grid; gap: 12px; max-width: 640px; }
+  .sg-form textarea { width: 100%; min-height: 150px; background: var(--bg-2); color: var(--text); border: 1px solid var(--border);
+                      padding: 12px; font: inherit; font-size: 15px; line-height: 1.5; resize: vertical; }
+  .sg-form input[type=date], .sg-form input[type=text], .sg-form input[type=number] {
+      background: var(--bg-2); color: var(--text); border: 1px solid var(--border); padding: 10px 12px; font: inherit; font-size: 14px; }
+  .sg-botones { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .sg-paso { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--gold); margin-bottom: 6px; }
+  .sg-sec { border-top: 1px solid var(--border); padding-top: 20px; margin-top: 24px; }
+  .sg-sec h2 { font-family: var(--font-d); font-size: 20px; margin-bottom: 10px; }
+  .sg-hist { list-style: none; padding: 0; margin: 0; font-size: 13px; color: var(--muted); display: grid; gap: 6px; }
+  .sg-hist b { color: var(--text); font-weight: 600; }
+  .sg-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--border);
+             border: 1px solid var(--border); margin-bottom: 20px; }
+  .sg-kpis div { background: var(--bg-2); padding: 16px; }
+  .sg-kpis b { display: block; font-size: 26px; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .sg-kpis span { font-size: 12px; color: var(--muted); }
+  .sg-nota { font-size: 13px; color: var(--muted); line-height: 1.55; max-width: 720px; }
+  .sg-tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .sg-tabla th, .sg-tabla td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .sg-tabla th { color: var(--muted); font-weight: 500; }
+  details.sg-mas > summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 6px 0; }
+  @media (max-width: 560px) {
+    .sg-item { grid-template-columns: 1fr; }
+    .sg-item .btn { width: 100%; text-align: center; }
+    .sg-cab h1 { font-size: 26px; }
+    .sg-hoy b { font-size: 24px; }
+    .sg-tabla .opc { display: none; }
+  }
+  #sg-confirmar button:disabled, #sg-abrir:disabled { opacity: .35; cursor: not-allowed; }
+</style>

@@ -15,10 +15,10 @@
   --text:         #EEE9E0;
   --muted:        #8F897F;
   --radius:       2px;
-  --font:         'Inter', system-ui, sans-serif;
-  --font-d:       'Cormorant Garamond', 'Times New Roman', serif;
-  --font-display: 'Cormorant Garamond', 'Times New Roman', serif;
-  --font-serif:   'Cormorant Garamond', 'Times New Roman', serif;
+  --font:         system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-d:       "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  --font-serif:   "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --ease:         cubic-bezier(.22, .61, .36, 1);
   --trans:        .25s var(--ease);
 }
@@ -1457,9 +1457,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   align-items: flex-start;
   padding: 14px 0;
   border-bottom: 1px solid rgba(58,40,0,.6);
-  opacity: 0;
-  transform: translateY(12px);
 }
+.js .yappy-step:not(.visible) { opacity: 0; transform: translateY(12px); }   /* UX-01: sin JS, visibles */
 .yappy-step:last-child { border-bottom: none; }
 .yappy-step.visible {
   opacity: 1;
@@ -1617,7 +1616,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 
 /* ============================================================
    NomadCuts — Editorial de lujo
-   Dos tipografías (Cormorant Garamond + Inter), dorado champán,
+   Dos tipografías del sistema (serif y sans), dorado champán,
    mucho aire, fotos protagonistas, movimiento sobrio.
    ============================================================ */
 
@@ -1720,13 +1719,14 @@ h1, h2, h3 { font-family: var(--font-d); font-weight: 500; letter-spacing: -.01e
 }
 
 /* ── Aparición al hacer scroll (sin JS todo queda visible) ── */
-.js [data-reveal] {
+/* UX-01: solo se oculta cuando script.js ya armó la aparición; si el script falla, el contenido queda visible */
+.reveal-on [data-reveal] {
   opacity: 0;
   transform: translateY(28px);
   transition: opacity 1s var(--ease), transform 1s var(--ease);
   transition-delay: var(--d, 0s);
 }
-.js [data-reveal].is-in { opacity: 1; transform: none; }
+.reveal-on [data-reveal].is-in { opacity: 1; transform: none; }
 
 /* ================= INICIO ================= */
 
@@ -1907,7 +1907,7 @@ h1, h2, h3 { font-family: var(--font-d); font-weight: 500; letter-spacing: -.01e
 
 @media (prefers-reduced-motion: reduce) {
   .ed-hero .ed-label, .ed-hero h1, .ed-hero-sub, .ed-hero-actions, .ed-hero-meta { animation: none; }
-  .js [data-reveal] { opacity: 1; transform: none; transition: none; }
+  .reveal-on [data-reveal] { opacity: 1; transform: none; transition: none; }
   .ed-gallery img, .ed-menu-item { transition: none; }
 }
 .ed-services-page .page-header { border-bottom: 0; margin-bottom: 16px; }
@@ -2212,7 +2212,7 @@ a.adm-kpi:hover { background: var(--bg-3); }
 .nx-stage { position: absolute; inset: 0; z-index: 0; }
 .nx-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .nx-wordmark { position: absolute; inset: 0; z-index: 1; margin: 0; display: none; align-items: center; justify-content: center;
-  font-family: 'Anton', 'Impact', sans-serif; font-size: 15vw; line-height: 1; color: var(--text); letter-spacing: -.005em; }
+  font-family: Anton, Impact, 'Haettenschweiler', 'Arial Narrow Bold', sans-serif; font-size: 15vw; line-height: 1; color: var(--text); letter-spacing: -.005em; }
 .nx-static .nx-wordmark { display: flex; }
 .nx-static .nx-gl { display: none; }
 .nx-kicker { position: absolute; z-index: 3; left: 50%; top: calc(50% + var(--nx-half, 14vw) + 28px); transform: translateX(-50%);
@@ -2224,7 +2224,7 @@ a.adm-kpi:hover { background: var(--bg-3); }
 
 .nx-words { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .nx-w { position: absolute; left: var(--gutter); bottom: max(11vh, 96px); margin: 0;
-  font-family: 'Anton', 'Impact', sans-serif; text-transform: uppercase; line-height: .86; letter-spacing: -.005em;
+  font-family: Anton, Impact, 'Haettenschweiler', 'Arial Narrow Bold', sans-serif; text-transform: uppercase; line-height: .86; letter-spacing: -.005em;
   font-size: clamp(64px, 15vw, 240px); color: var(--text); visibility: hidden; }
 .nx-w .ch { display: inline-block; will-change: transform; }
 .nx-w .ln { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .04em; }
@@ -2275,3 +2275,71 @@ body.menu-open .whatsapp-fab, body.menu-open .ncb-fab, body.menu-open .ncb-panel
   padding: 10px 14px; border-radius: 14px 14px 14px 4px; box-shadow: 0 8px 24px rgba(0,0,0,.45);
   opacity: 0; transform: translateY(8px); transition: opacity .35s var(--ease), transform .35s var(--ease); pointer-events: none; }
 .ncb-tease.show { opacity: 1; transform: none; pointer-events: auto; cursor: pointer; }
+
+/* UX-01 · Panel: acciones de «Pendientes de pago» apiladas y siempre dentro de su contenedor */
+.adm-acciones-pago { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 360px; flex: 1 1 260px; }
+.adm-acciones-pago form { margin: 0; width: 100%; }
+.adm-accion { width: 100%; justify-content: center; white-space: normal; text-align: center; min-height: 44px; padding: 10px 14px !important; font-size: 12px !important; }
+.adm-rechazo { margin-top: 8px !important; padding-top: 10px; border-top: 1px solid var(--border); }
+.adm-rechazo .adm-accion { color: #FF9C8A; }
+/* UX-01 · Ficha de cita: atajos a las secciones */
+.adm-atajos { position: sticky; top: 64px; z-index: 4; display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; margin: 0 0 16px; background: var(--bg); border-bottom: 1px solid var(--border); }
+.adm-atajos a { flex: 0 0 auto; padding: 10px 12px; min-height: 44px; display: inline-flex; align-items: center; border: 1px solid var(--border); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--text); text-decoration: none; }
+.adm-atajos a:focus-visible, .adm-accion:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* ═══ UX-02 · ficha de la cita: resumen arriba, atajos en dos filas, el título no queda bajo la cabecera ═══ */
+.adm-resumen-ficha { border: 1px solid var(--border); padding: 14px 16px; margin: 0 0 14px; background: var(--bg-2, #111); }
+.adm-paso { margin: 0 0 10px; font-size: 15px; line-height: 1.5; }
+.adm-paso-et { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); margin-bottom: 2px; }
+.adm-resumen-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 16px; margin: 0; }
+.adm-resumen-dl dt { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.adm-resumen-dl dd { margin: 2px 0 0; font-size: 14px; }
+.adm-atajos { flex-wrap: wrap; overflow-x: visible; }
+.adm-atajos a { flex: 1 1 calc(33% - 6px); justify-content: center; }
+.pg-sec, [id="reprogramar-sec"], #asignacion, #servicio, #bitacora { scroll-margin-top: 190px; }
+.adm-alerta { color: #ffb4a2; border-left: 3px solid #ff8a65; padding-left: 8px; }
+@media (min-width: 1100px) {
+  .adm-atajos a { flex: 0 0 auto; }
+}
+
+/* UX-02 · espacio reservado al final para que los botones flotantes no tapen contenido */
+@media (max-width: 680px) {
+  body:has(.ncb-fab), body:has(.whatsapp-fab) { padding-bottom: 88px; }
+}
+
+/* UX-02 · Operación a 360 px: la tabla del tablero medía 374 px y ensanchaba toda la página (scrollWidth 374 frente a
+   clientWidth 360; a DPR 2 la captura salía de 748 px). Corregido en el origen: la tabla ocupa el ancho disponible y
+   las celdas parten el texto, sin desplazamiento horizontal. */
+.adm-tabla { width: 100%; max-width: 100%; border-collapse: collapse; table-layout: fixed; }
+.adm-tabla th, .adm-tabla td { overflow-wrap: anywhere; word-break: normal; padding: 6px 4px; vertical-align: top; text-align: left; }
+@media (max-width: 480px) { .adm-tabla { font-size: 12px; } }
+/* UX-02 · horario del panel a 360 px: día y conmutador en una fila, horas debajo (antes se salían 17 px) */
+@media (max-width: 560px) {
+  .adm-dia-fila { grid-template-columns: 1fr auto !important; padding: 12px 14px !important; }
+  .adm-dia-fila select { width: 100%; min-height: 44px; }
+}
+
+/* UX-02 · objetivos táctiles de 44 × 44 px para las acciones principales en teléfono (botones, menú, filtros del
+   panel y filas plegables). El logotipo de la cabecera queda fuera: es un enlace de marca, no una acción. */
+@media (max-width: 767px) {
+  .btn { min-height: 44px; justify-content: center; }
+  .nav-toggle { min-width: 44px; min-height: 44px; align-items: center; justify-content: center; }
+  .adm-chip { display: inline-flex; align-items: center; min-height: 44px; }
+  .bn-code button { min-height: 44px; min-width: 64px; }
+  summary { min-height: 44px; padding-block: 12px; box-sizing: border-box; cursor: pointer; }   /* conserva el triángulo */
+}
+
+/* UX-05.1 · vista restaurada: lo sensible no se ve hasta comprobar que sigue vigente (vigencia.js) */
+html.nc-oculta body { visibility: hidden; }
+html.nc-tapada [data-sensible] { visibility: hidden; }
+
+/* UX-05.1 · Operación en tres partes: navegación por anclas y secciones plegables nativas */
+.op-nav { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; margin-bottom: 14px; background: var(--bg); }
+.op-nav a { flex: 1 1 96px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 12px; border: 1px solid var(--border); color: var(--text); font-size: 14px; text-align: center; }
+.op-nav a:hover, .op-nav a:focus-visible { border-color: var(--gold); }
+.op-parte, .op-sub { scroll-margin-top: 76px; }
+.op-parte > summary, .op-sub > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; list-style: none; font-family: var(--font-d); font-size: 22px; }
+.op-sub > summary { font: 600 15px var(--font); border-top: 1px solid var(--border); }
+.op-parte > summary::-webkit-details-marker, .op-sub > summary::-webkit-details-marker { display: none; }
+.op-parte > summary::after, .op-sub > summary::after { content: '+'; margin-left: auto; color: var(--gold); font: 400 22px var(--font); }
+.op-parte[open] > summary::after, .op-sub[open] > summary::after { content: '−'; }

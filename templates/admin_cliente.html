@@ -14,7 +14,8 @@
     </div>
     <div class="adm-actions">
       <a href="{{ url_for('admin_nueva_cita', tel=c.tel) }}" class="btn btn-primary">+ Nueva cita</a>
-      <a href="https://wa.me/{{ c.tel }}" target="_blank" rel="noopener" class="btn btn-outline">WhatsApp</a>
+      <a href="https://wa.me/{{ c.tel }}" target="_blank" rel="noopener" class="btn btn-outline"
+         title="Coordinar una cita solicitada por el cliente (sin texto comercial)">Coordinar cita</a>
       <a href="{{ url_for('admin_clientes') }}" class="btn btn-outline">← Clientes</a>
     </div>
   </div>
@@ -26,17 +27,133 @@
     <div class="adm-kpi"><b>{{ c.cortes }}</b><span>Cortes</span></div>
     <div class="adm-kpi">
       <b><span class="adm-stamps" style="gap:6px;">{% for i in range(sellos_meta) %}<i class="{{ 'on' if i < c.sellos }}" style="width:16px;height:16px;"></i>{% endfor %}</span></b>
-      <span>{% if c.proximo_gratis %}🎁 El próximo corte es gratis{% else %}{{ c.sellos }}/{{ sellos_meta }} sellos · faltan {{ sellos_meta - c.sellos }} para el gratis{% endif %}</span>
+      <span>{% if c.proximo_gratis %}🎁 $5 de descuento en el próximo corte{% else %}{{ c.sellos }}/{{ sellos_meta }} sellos · faltan {{ sellos_meta - c.sellos }} para los $5{% endif %}</span>
     </div>
     <div class="adm-kpi"><b>${{ '%.0f'|format(c.gasto) }}</b><span>Total gastado</span></div>
     <div class="adm-kpi"><b>{{ c.dias if c.dias is not none else '—' }}</b><span>Días desde el último corte</span></div>
     <div class="adm-kpi"><b>{{ referidos|length }}</b><span>Amigos referidos</span></div>
   </div>
 
+  {% include '_seguimiento_estilos.html' %}
+  <!-- ══ SEGUIMIENTO (01D) ══ -->
+  {% if ultima_prof %}{# 02A · quién realizó su última visita completada #}
+  <p class="adm-hint" id="ultimo-profesional" data-profesionales="{{ ultima_prof.profesionales|join('|') }}">
+    Última visita completada ({{ ultima_prof.fecha }}{% if ultima_prof.servicios > 1 %}, {{ ultima_prof.servicios }} servicios{% endif %}):
+    <b>{{ ultima_prof.profesionales|join(', ') if ultima_prof.profesionales else 'Sin dato histórico' }}</b></p>
+  {% endif %}
+  <section class="adm-block" id="seguimiento" aria-labelledby="t-seg">
+    <h2 class="adm-h2" id="t-seg">Seguimiento</h2>
+    {% if aviso %}<div class="sg-aviso {{ 'ok' if request.args.get('aviso') == 'ok' }}" role="status">{{ aviso }}</div>{% endif %}
+    {% if not seg_ok %}<div class="sg-aviso" role="note">{{ S.MENSAJES.sin_migracion }}</div>{% endif %}
+    {% if seg %}
+    <p class="sg-datos" data-seg-estado="{{ seg.estado }}" data-seg-motivo="{{ seg.motivo }}">
+      <span>Estado: <b>{{ S.MOTIVOS[seg.motivo] }}</b></span>
+      <span>Última visita completada: <b>{{ seg.ultima_visita or '—' }}</b>{% if seg.dias is not none %} · hace {{ seg.dias }} días{% endif %}</span>
+      <span>Mensajes: <b>{{ {'acepta': 'acepta', 'no_contactar': 'No contactar'}.get(seg.autorizacion, 'sin registrar') }}</b></span>
+      {% if seg.pospuesto_hasta %}<span>Pospuesto hasta: <b>{{ seg.pospuesto_hasta }}</b></span>{% endif %}
+    </p>
+    <p class="adm-hint">«Coordinar cita» abre WhatsApp sin texto, solo para coordinar una cita que el cliente
+      solicitó; una invitación de seguimiento se prepara únicamente con «Preparar WhatsApp».</p>
+    {% if seg.motivo == 'por_cerrar' %}<p class="adm-hint">Cierra la cita pendiente en <a href="{{ url_for('admin') }}#por-cerrar">Por cerrar</a>.</p>{% endif %}
+    {% if seg_ok %}
+    <div class="sg-botones" style="margin-top:10px;">
+      {% if seg.estado == 'elegible' %}<a class="btn btn-primary" href="{{ url_for('preparar_seguimiento', tel=c.tel) }}">Preparar WhatsApp</a>{% endif %}
+      {% if seg.autorizacion != 'acepta' and seg.autorizacion != 'no_contactar' %}
+      <form method="POST" action="{{ url_for('seguimiento_preferencia', tel=c.tel) }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="valor" value="acepta">
+        <input type="hidden" name="volver" value="{{ url_for('admin_cliente', tel=c.tel) }}#seguimiento">
+        <button class="btn btn-outline adm-btn">Acepta mensajes</button></form>
+      {% endif %}
+      {% if seg.autorizacion != 'no_contactar' %}
+      <form method="POST" action="{{ url_for('seguimiento_preferencia', tel=c.tel) }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="valor" value="no_contactar">
+        <input type="hidden" name="volver" value="{{ url_for('admin_cliente', tel=c.tel) }}#seguimiento">
+        <button class="btn btn-outline adm-btn">No contactar</button></form>
+      {% endif %}
+    </div>
+    {% if seg.autorizacion == 'no_contactar' %}
+    <form method="POST" action="{{ url_for('seguimiento_preferencia', tel=c.tel) }}" class="sg-botones" style="margin-top:10px;" id="revertir-no-contactar">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="valor" value="acepta">
+      <input type="hidden" name="volver" value="{{ url_for('admin_cliente', tel=c.tel) }}#seguimiento">
+      <label class="sg-nota">Quitar «No contactar» (el cliente lo pidió):
+        <input type="text" name="motivo" required maxlength="300" placeholder="Motivo" aria-label="Motivo para quitar No contactar"></label>
+      <button class="btn btn-outline adm-btn">Quitar marca</button>
+    </form>
+    {% endif %}
+    <form method="POST" action="{{ url_for('seguimiento_posponer', tel=c.tel) }}" class="sg-botones" style="margin-top:10px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="volver" value="{{ url_for('admin_cliente', tel=c.tel) }}#seguimiento">
+      <label class="sg-nota">Posponer hasta <input type="date" name="hasta" min="{{ manana }}" required></label>
+      <button class="btn btn-outline adm-btn">Posponer</button>
+    </form>
+    {% if seg.pospuesto_hasta %}
+    <form method="POST" action="{{ url_for('seguimiento_posponer', tel=c.tel) }}" style="margin-top:6px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="quitar" value="1">
+      <input type="hidden" name="volver" value="{{ url_for('admin_cliente', tel=c.tel) }}#seguimiento">
+      <button class="btn btn-outline adm-btn">Quitar posposición</button></form>
+    {% endif %}
+    {% endif %}
+    {% endif %}
+
+    {% if seg_hist.contactos %}
+    <h3 class="sg-paso" style="margin-top:18px;">Contactos</h3>
+    <ul class="sg-hist">
+      {% for s in seg_hist.contactos %}
+      <li data-contacto="{{ s.id }}"><b>{{ s.enviado_en[:16]|replace('T', ' ') }}</b> · WhatsApp · ciclo {{ s.ciclo }} ·
+        {% if s.estado == 'anulado' %}anulado ({{ s.motivo_anulacion }}){% else %}enviado por {{ s.enviado_por }}{% endif %}
+        {% if s.respuesta_en %} · respondió {{ s.respuesta_en[:10] }}{% endif %}
+        {% if s.cita_id %} · cita #{{ s.cita_id }} (vínculo manual){% endif %}
+        {% if seg_revisar.get(s.id) %} · <span class="adm-badge red" data-revisar="{{ seg_revisar[s.id] }}">Revisar vínculo: {{ S.MENSAJES.get(seg_revisar[s.id], seg_revisar[s.id]) }}</span>{% endif %}
+        {% if s.estado == 'enviado' and seg_ok %}
+        <details class="sg-mas"><summary>Registrar respuesta, vincular cita o corregir</summary>
+          <div class="sg-form" style="margin:8px 0 12px;">
+            {% if not s.respuesta_en %}
+            <form method="POST" action="{{ url_for('seguimiento_contacto', sid=s.id, accion='respuesta') }}" style="margin:0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="volver" value="{{ url_for('admin_cliente', tel=c.tel) }}#seguimiento">
+              <button class="btn btn-outline adm-btn">Respondió</button></form>
+            {% endif %}
+            <a class="btn btn-outline adm-btn" href="{{ url_for('admin_nueva_cita', tel=c.tel) }}">Registrar su reserva (flujo de nueva cita)</a>
+            {% if not s.cita_id %}
+            <form method="POST" action="{{ url_for('seguimiento_contacto', sid=s.id, accion='vincular') }}" class="sg-botones" style="margin:0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="volver" value="{{ url_for('admin_cliente', tel=c.tel) }}#seguimiento">
+              <label class="sg-nota">Vincular cita n.º <input type="number" name="cita_id" min="1" required style="width:90px;"></label>
+              <input type="text" name="motivo" required maxlength="300" placeholder="Cómo lo comprobaste" aria-label="Motivo del vínculo">
+              <button class="btn btn-outline adm-btn">Vincular</button></form>
+            {% else %}
+            <form method="POST" action="{{ url_for('seguimiento_contacto', sid=s.id, accion='desvincular') }}" class="sg-botones" style="margin:0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="volver" value="{{ url_for('admin_cliente', tel=c.tel) }}#seguimiento">
+              <input type="text" name="motivo" required maxlength="300" placeholder="Motivo" aria-label="Motivo para desvincular">
+              <button class="btn btn-outline adm-btn">Quitar vínculo</button></form>
+            {% endif %}
+            <form method="POST" action="{{ url_for('seguimiento_contacto', sid=s.id, accion='anular') }}" class="sg-botones" style="margin:0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="volver" value="{{ url_for('admin_cliente', tel=c.tel) }}#seguimiento">
+              <input type="text" name="motivo" required maxlength="300" placeholder="Motivo (p. ej. no se llegó a enviar)" aria-label="Motivo de la anulación">
+              <button class="btn btn-outline adm-btn">Anular registro</button></form>
+          </div>
+        </details>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if seg_hist.eventos %}
+    <details class="sg-mas" style="margin-top:12px;"><summary>Historial de seguimiento ({{ seg_hist.eventos|length }})</summary>
+      <ul class="sg-hist" style="margin-top:8px;">
+        {% for e in seg_hist.eventos %}<li><b>{{ e.creado_en[:16]|replace('T', ' ') }}</b> · {{ e.accion|replace('_', ' ') }}{% if e.detalle %} · {{ e.detalle }}{% endif %} · {{ e.usuario }}</li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </section>
+
   <div class="adm-grid2">
     <div>
       <h2 class="adm-h2" style="margin-bottom:16px;">Datos</h2>
       <form method="POST" class="adm-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="adm-field"><label for="nombre">Nombre</label>
           <input id="nombre" name="nombre" value="{{ c.nombre }}"></div>
         <div class="row2">
@@ -46,7 +163,9 @@
             <input id="email" name="email" type="email" value="{{ c.email }}"></div>
         </div>
         <div class="adm-field"><label for="direccion">Dirección</label>
-          <input id="direccion" name="direccion" value="{{ c.direccion }}"></div>
+          <input id="direccion" name="direccion" value="{{ c.direccion }}" aria-describedby="d-direccion">
+          <label style="display:flex;gap:8px;align-items:center;margin-top:6px;"><input type="checkbox" name="direccion_autorizada" value="1" style="width:auto;" {{ 'checked' if dir_ofrecida }}> El cliente autorizó reutilizarla en citas nuevas</label>
+          <span class="adm-sub" id="d-direccion" data-direccion-perfil="{{ 'autorizada' if dir_ofrecida else 'historica' if c.direccion else 'vacia' }}">{{ 'Se sugiere al crear una cita.' if dir_ofrecida else 'Dato sin permiso registrado: no se sugiere en citas nuevas.' if c.direccion else 'Las reservas no escriben aquí: cada cita conserva su domicilio.' }}</span></div>
         <div class="adm-field"><label for="referido_por">Referido por (teléfono)</label>
           <input id="referido_por" name="referido_por" value="{{ c.referido_por }}" inputmode="tel">
           {% if c.referido_por %}<span class="adm-sub">→ <a class="adm-name" href="{{ url_for('admin_cliente', tel=c.referido_por) }}">{{ nombres.get(c.referido_por) or c.referido_por }}</a></span>{% endif %}
@@ -86,6 +205,7 @@
             <span class="adm-badge {{ est[1] }}">{{ est[0] }}</span>
             {% if x.estado == 'confirmada' and x.fecha <= hoy %}
             <form method="POST" action="{{ url_for('completar_cita', cita_id=x.id) }}" class="adm-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="volver" value="{{ url_for('admin_cliente', tel=c.tel) }}">
               <input type="hidden" name="precio" value="{{ '%g'|format(x.precio or 0) }}">
               <button class="btn btn-primary adm-btn">Completado</button>
@@ -99,6 +219,24 @@
       <div class="adm-empty">Sin citas todavía.</div>
       {% endif %}
     </div>
+  {% if fid %}
+  <section class="adm-card" id="fidelizacion" style="margin-top:18px;padding:16px;">
+    <h2 style="margin-top:0;">Fidelización</h2>
+    <p data-tarjeta-sellos="{{ fid.tarjeta.sellos }}">Tarjeta Nómada: {{ fid.tarjeta.sellos }}/{{ fid.tarjeta.por_beneficio }} sellos{% if fid.tarjeta.proximo_gratis %} · el próximo corte usa el cupón TARJETA{% else %} · faltan {{ fid.tarjeta.faltan }}{% endif %}
+      <br><span class="adm-hint">{{ fid.tarjeta.formula }}</span></p>
+    {% if fid.no_contactar %}<p class="adm-hint" data-no-contactar>Marcado «No contactar»: no aparece en recordatorios ni campañas.</p>{% endif %}
+    {% if fid.repetir %}<p><a class="btn btn-outline adm-btn" data-repetir href="{{ url_for('admin_nueva_cita', tel=c.tel, servicio=fid.repetir.servicio, zona_id=fid.repetir.zona_id or '', profesional=fid.repetir.profesional_id or '') }}">Repetir servicio</a>
+      <span class="adm-hint">Precarga el último servicio{% if fid.repetir.profesional_id %} y la misma persona{% endif %}; la reserva la confirmas tú.</span></p>{% endif %}
+    {% if fid.disponible %}
+    <form method="POST" action="{{ url_for('admin_cliente_preferencias', tel=c.tel) }}" class="adm-inline" style="flex-wrap:wrap;gap:8px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <select name="profesional_id" aria-label="Profesional favorito"><option value="">Sin favorito</option>{% for p in fid.profs %}<option value="{{ p.id }}" {{ 'selected' if fid.pref and fid.pref.profesional_favorito_id == p.id }}>{{ p.nombre }}</option>{% endfor %}</select>
+      <select name="servicio" aria-label="Servicio preferido"><option value="">Sin preferencia</option>{% for s in fid.catalogo %}<option {{ 'selected' if fid.pref and fid.pref.servicio_favorito == s }}>{{ s }}</option>{% endfor %}</select>
+      {% if fid.zonas %}<select name="zona_id" aria-label="Zona habitual"><option value="">Sin zona</option>{% for z in fid.zonas %}<option value="{{ z.id }}" {{ 'selected' if fid.pref and fid.pref.zona_id == z.id }}>{{ z.nombre }}</option>{% endfor %}</select>{% endif %}
+      <button class="btn btn-outline adm-btn">Guardar preferencias</button>
+    </form>{% endif %}
+  </section>
+  {% endif %}
   </div>
 </div>
 {% endblock %}

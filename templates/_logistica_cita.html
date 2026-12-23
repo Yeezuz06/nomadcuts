@@ -1,0 +1,29 @@
+{# Integral · O3 · zona validada, duración y candidatos con disponibilidad y traslados (para Jesús) #}
+{% if lg %}
+<section class="pg-sec" aria-labelledby="t-zona" id="zona" style="margin-bottom:18px;">
+  <h2 class="pg-h2" id="t-zona">Zona y logística</h2>
+  {% if lg.aviso %}<div class="adm-err" role="alert">{{ lg.aviso }}</div>{% endif %}
+  <p style="margin:4px 0;">Zona: <b data-zona-cita="{{ lg.zona.clave if lg.zona else '' }}">{{ lg.zona.nombre if lg.zona else 'Por revisar (revisión manual)' }}</b>
+    {% if cita.recargo_centavos %} · recargo <b data-recargo>${{ '%.2f'|format(cita.recargo_centavos / 100) }}</b> incluido en el total{% endif %}
+    · duración {{ lg.tiempos[0] }} min{% if lg.tiempos[1] or lg.tiempos[2] %} (+{{ lg.tiempos[1] }} preparación, +{{ lg.tiempos[2] }} limpieza){% endif %}</p>
+  {% if lg.retencion %}<p class="sg-nota" data-retencion="{{ lg.retencion.estado }}">Reserva provisional: {{ lg.retencion.nombre }} ({{ lg.retencion.estado }}{% if lg.retencion.estado == 'activa' %}, revisar antes de {{ lg.retencion.expira_en[:16]|replace('T', ' ') }}{% endif %}){% if lg.retencion.motivo_orden %} · elegida por: {{ lg.retencion.motivo_orden }}{% endif %}</p>{% endif %}
+  {% if cita.estado not in ('completada', 'no_asistio', 'rechazada') %}
+  <form method="POST" action="{{ url_for('admin_cita_zona', cita_id=cita.id) }}" class="sg-botones">{{ csrf() }}
+    {% if asig %}<input type="hidden" name="vista" value="{{ asig.vista_ficha }}">{% endif %}
+    <select name="zona_id" aria-label="Zona de la cita"><option value="">Por revisar</option>
+      {% for z in lg.zonas %}<option value="{{ z.id }}" {{ 'selected' if lg.zona and z.id == lg.zona.id }}>{{ z.nombre }}{% if z.recargo_centavos %} (+${{ '%.2f'|format(z.recargo_centavos / 100) }}){% endif %}</option>{% endfor %}</select>
+    <button class="btn btn-outline adm-btn">Guardar zona</button>
+  </form>{% endif %}
+  {% if lg.candidatos %}
+  <h3 style="margin-top:12px;">Quién puede atenderla</h3>
+  <table class="sg-tabla" data-candidatos><thead><tr><th>Profesional</th><th>Situación</th><th>Traslado</th><th>Orden</th></tr></thead><tbody>
+  {% for c in lg.candidatos %}<tr data-candidato="{{ c.profesional_id }}" data-viable="{{ 1 if c.viable else 0 }}" data-motivo="{{ c.motivo or '' }}">
+    <td>{{ c.nombre }}</td>
+    <td>{% if c.viable %}<span class="adm-badge gold">Disponible</span>{% elif not c.apto %}{{ c.motivo_apto }}{% elif c.manual %}<span class="adm-badge">{{ c.motivo_txt }}</span>{% else %}{{ c.motivo_txt }}{% endif %}
+      {% if c.alternativas %}<br><span class="sg-nota">Otras horas: {{ c.alternativas|join(', ') }}</span>{% endif %}</td>
+    <td class="sg-nota">{% if c.traslado_antes is not none %}{{ c.traslado_antes }} min desde la anterior{% if c.salida %} (salir {{ c.salida }}){% endif %}{% if c.margen_antes is not none %} · margen {{ c.margen_antes }} min{% endif %}{% endif %}
+      {% if c.traslado_despues is not none %}<br>{{ c.traslado_despues }} min a la siguiente · margen {{ c.margen_despues }} min{% endif %}</td>
+    <td class="sg-nota">{{ c.razon_orden|join(' · ') }}</td></tr>{% endfor %}
+  </tbody></table>{% endif %}
+</section>
+{% endif %}

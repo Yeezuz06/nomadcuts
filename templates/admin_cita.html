@@ -1,0 +1,558 @@
+{% extends "base.html" %}
+{% block title %}Cita #{{ cita.id }} — Admin NomadCuts{% endblock %}
+{% macro dinero(c) -%}{{ pagos.formatear(c) }}{%- endmacro %}
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}
+
+{% block content %}
+{% set P = pagos %}
+{% include "_pagos_estilos.html" %}
+<div class="container pg-wrap">
+  <div class="adm-top">
+    <div>
+      <span class="tag">Ficha de la cita #{{ cita.id }}</span>
+      <h1>{{ cita.nombre or 'Cliente' }}</h1>
+      <div class="pg-sub">
+        <span>{{ (cita.servicio or '').split('—')[0].strip() }}</span>
+        <span>{{ cita.fecha|fecha_legible }} {{ cita.hora|hora_legible if cita.hora != '00:00' else '' }}</span>
+        <span class="pg-badge {{ cita.estado }}">{{ cita.estado|replace('_', ' ') }}</span>
+      </div>
+    </div>
+    <div class="adm-actions">
+      {% if cita.tel %}<a href="{{ url_for('admin_cliente', tel=cita.tel) }}" class="btn btn-outline">Cliente</a>{% endif %}
+      <a href="{{ url_for('admin_pagos') }}" class="btn btn-outline">Todos los pagos</a>
+      <a href="{{ url_for('admin') }}" class="btn btn-outline">← Panel</a>
+    </div>
+  </div>
+
+  {% if error %}<div class="adm-err" role="alert">{{ error }}</div>{% endif %}
+  {% if ok %}<div class="adm-info" role="status">
+    {% if ok == 'pago' %}Pago registrado.{% elif ok == 'reembolso' %}Reembolso registrado.{% elif ok == 'estado' %}Estado actualizado.{% elif ok == 'repetido' %}Ese formulario ya se había enviado: no se registró dos veces.{% endif %}
+  </div>{% endif %}
+
+  {#- UX-02: arriba, el siguiente paso permitido y un resumen de horario, responsable y pago -#}
+  {% set rv = cobro_presentar(cita) %}
+  {% set pend_asig = asig and not asig.responsable and cita.estado in ('confirmada', 'por_revisar', 'pendiente_pago') %}
+  <section class="adm-resumen-ficha" aria-label="Resumen de la cita" data-resumen-ficha>
+    <p class="adm-paso" data-siguiente-paso-admin>
+      <span class="adm-paso-et">Siguiente paso</span>
+      {% if not disponible %}Confirmar o rechazar la solicitud desde el panel (sin registro de pagos).
+      {% elif rv.discrepancia %}Revisar el cobro: {{ rv.discrepancia }}
+      {% elif rv.por_verificar %}Verificar el pago declarado ({{ dinero(rv.por_verificar) }}) en «Pagos de esta cita».
+      {% elif rv.a_favor %}Revisar {{ dinero(rv.a_favor) }} a favor del cliente en «Pagos de esta cita».
+      {% elif rv.caso == 'ausencia' and rv.recibido %}Revisar el importe retenido en «Pagos de esta cita».
+      {% elif sv and sv.cierre and sv.cierre.estado == 'solicitado' %}Revisar y validar el cierre en «Servicio».
+      {% elif rv.caso == 'completada' and rv.al_terminar is none %}Revisar el registro de pagos.
+      {% elif rv.caso == 'completada' and rv.al_terminar %}Comprobar quién cobró {{ dinero(rv.al_terminar) }} y registrar el pago cuando se reciba.
+      {% elif rv.caso in ('anticipo_pendiente', 'anticipo_parcial') %}Esperar el anticipo ({{ dinero(rv.falta_anticipo) }}) o registrarlo cuando llegue.
+      {% elif cita.estado in ('pendiente_pago', 'por_revisar') %}Confirmar o rechazar la solicitud desde el panel.
+      {% elif asig and asig.pendiente and not asig.cerrada %}
+        {% if asig.portal and asig.respuesta == 'condiciones_cambiaron' %}Pedir al profesional que revise las nuevas condiciones.
+        {% elif asig.portal and asig.respuesta == 'por_confirmar' and asig.conformidad and asig.conformidad.estado == 'vigente' %}Confirmar la asignación en «Asignación».
+        {% elif asig.portal and asig.respuesta == 'por_confirmar' %}Revisar la respuesta del cliente en «Asignación».
+        {% else %}Revisar la respuesta del profesional en «Asignación».{% endif %}
+      {% elif pend_asig %}Asignar quién atiende.
+      {% elif cita.estado == 'confirmada' %}Atender el servicio y registrar lo cobrado al terminar.
+      {% else %}Nada pendiente en esta cita.{% endif %}
+    </p>
+    <dl class="adm-resumen-dl">
+      <div><dt>Horario</dt><dd>{{ cita.fecha|fecha_legible }} · {{ cita.hora if cita.hora != '00:00' else 'por definir' }}</dd></div>
+      <div><dt>Responsable</dt><dd>{{ asig.etiqueta if asig else '—' }}</dd></div>
+      <div><dt>Pago</dt><dd data-resumen-pago="{{ rv.caso if disponible else 'sin_registro' }}">{{ rv.titulo if disponible else 'Registro de pagos no activado' }}</dd></div>
+    </dl>
+  </section>
+
+  {#- UX-01: atajos a las secciones de trabajo · UX-02: en dos filas (sin desplazamiento horizontal oculto) -#}
+  <nav class="adm-atajos" aria-label="Secciones de la cita" data-atajos>
+    {% if asig %}<a href="#asignacion">Asignación</a>{% endif %}
+    <a href="#pagos">Pagos de esta cita</a>
+    <a href="#servicio">Servicio</a>
+    <a href="#reprogramar-sec">Fecha y hora</a>
+    {% if eventos %}<a href="#bitacora">Bitácora</a>{% endif %}
+  </nav>
+  <span id="reprogramar-sec"></span>
+  {% include '_reprogramar.html' %}
+  {% include '_logistica_cita.html' %}
+  {% include '_servicio_admin.html' %}
+  {% if aviso_asig and not asig %}<div class="adm-err" role="alert" data-aviso="{{ request.args.get('aviso_asig') }}">{{ aviso_asig }}</div>{% endif %}
+  {% if asig %}{# 02A · quién atiende (agenda global: no crea citas ni toca pagos o la reserva) #}
+  {% include '_profesionales_estilos.html' %}
+  <section class="pg-sec" aria-labelledby="t-asig" id="asignacion" data-etiqueta="{{ asig.etiqueta }}">
+    <h2 class="pg-h2" id="t-asig">Quién atiende</h2>
+    {% if aviso_asig %}<div class="adm-err" role="alert" data-aviso="{{ request.args.get('aviso_asig') }}">{{ aviso_asig }}</div>{% endif %}
+    {% if ok_asig %}<div class="adm-info" role="status">Asignación actualizada.</div>{% endif %}
+    <p style="font-size:18px;margin:4px 0 10px;"><b data-responsable>{{ asig.etiqueta }}</b>
+      {% if asig.responsable %}<span class="adm-badge {{ 'gold' if asig.responsable.rol == 'titular' }}">{{ PR.ROLES[asig.responsable.rol] }}</span>{% endif %}</p>
+    {% if asig.heredado %}<p class="sg-nota" data-servicio-validado="{{ asig.servicio or '' }}">Servicio heredado ·
+      {% if asig.servicio %}equivalencia acreditada: <b>{{ asig.servicio }}</b>{% else %}sin equivalencia acreditada para la asignación vigente{% endif %}</p>{% endif %}
+    {% for a in asig.alertas %}<div class="sg-aviso" role="note" data-alerta>{{ a }}</div>{% endfor %}
+    {% if not asig.cerrada %}{# Integral · O1: cambiar el precio desde la ficha revalida la vista y registra la revisión #}
+    <form method="POST" action="{{ url_for('editar_precio', cita_id=cita.id) }}" class="sg-botones" id="precio-ficha" style="margin:0 0 12px;">
+      {{ csrf() }}<input type="hidden" name="vista" value="{{ asig.vista_ficha }}"><input type="hidden" name="volver" value="ficha">
+      <label for="pf-precio" class="sg-nota" style="margin:0;">Precio acordado (USD)</label>
+      <input id="pf-precio" name="precio" inputmode="decimal" value="{{ '%.2f'|format(cita.precio or 0) }}" style="width:110px;background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;">
+      <button class="btn btn-outline adm-btn">Guardar precio</button>
+    </form>{% endif %}
+    {% set reg = asig.regularizacion %}
+    {% if reg %}{# 02B.1 · cambio de condiciones tras una asignación firme #}
+    <div class="pr-caja" id="regularizar" data-regularizar="{{ reg.falta|join(',') or 'listo' }}" style="margin-bottom:12px;">
+      <h3>Cambiaron las condiciones de una asignación firme</h3>
+      <p class="sg-nota">{{ asig.responsable.nombre }} sigue a cargo y el pago no cambia. En su agenda la cita aparece «En revisión por NomadCuts» hasta regularizarla.</p>
+      {% if reg.ruta_portal %}
+      <ul class="sg-nota" style="margin:6px 0 10px 18px;">
+        {% if asig.situacion.cambios_prof %}<li data-req="profesional">{{ 'Hecho' if asig.situacion.reconfirmada else 'Pendiente' }}: {{ asig.responsable.nombre }} confirma en el portal las nuevas condiciones.</li>{% endif %}
+        <li data-req="cliente">{{ 'Hecho' if reg.conformidad and reg.conformidad.estado == 'vigente' else 'Pendiente' }}: conformidad del cliente con las condiciones actuales.</li>
+      </ul>
+      {% if not (reg.conformidad and reg.conformidad.estado == 'vigente') %}
+      <div class="pr-texto" id="texto-conformidad">{{ PO.texto_conformidad(cita, asig.responsable.nombre, asig.servicio, true) }}</div>
+      <form method="POST" action="{{ url_for('admin_conformidad', cita_id=cita.id) }}" class="sg-botones" style="margin-top:10px;">
+        {{ csrf() }}<input type="hidden" name="propuesta" value="{{ reg.propuesta.id }}"><input type="hidden" name="vista" value="{{ reg.vista_propuesta }}">
+        <select name="tipo" required aria-label="Conformidad" style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;">
+          <option value="">El cliente aceptó…</option>{% for k, n in PO.TIPOS_CONFORMIDAD.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
+        <button class="btn btn-outline adm-btn">Registrar conformidad</button>
+      </form>{% endif %}
+      {% endif %}
+      {% if reg.ruta_portal and reg.falta %}
+      <p class="sg-nota" data-quien-actua="{{ reg.falta|join(',') }}">Pendiente de:
+        {% if 'profesional' in reg.falta %}<b>{{ asig.responsable.nombre }}</b> (confirmar los datos nuevos en su portal){% endif %}{% if reg.falta|length == 2 %} y {% endif %}{% if 'cliente' in reg.falta %}<b>ti</b> (registrar la conformidad del cliente){% endif %}.
+        El botón para regularizar aparecerá cuando esté todo.</p>
+      {# El servidor sigue rechazando una regularización incompleta (también desde un formulario anterior). #}
+      <form method="POST" action="{{ url_for('admin_regularizar', cita_id=cita.id) }}" class="sg-botones" style="margin-top:10px;display:none;" aria-hidden="true">
+        {{ csrf() }}<input type="hidden" name="version" value="{{ asig.version }}"><input type="hidden" name="vista" value="{{ reg.vista }}">
+      </form>
+      {% else %}
+      <form method="POST" action="{{ url_for('admin_regularizar', cita_id=cita.id) }}" class="sg-botones" style="margin-top:10px;">
+        {{ csrf() }}<input type="hidden" name="version" value="{{ asig.version }}"><input type="hidden" name="vista" value="{{ reg.vista }}">
+        {% if not reg.ruta_portal %}<label class="pr-chk" style="display:flex;"><input type="checkbox" name="atestado" value="1" required>
+          Confirmé las nuevas condiciones con el profesional y con el cliente</label>{% endif %}
+        <button class="btn btn-primary adm-btn">Regularizar con las condiciones actuales</button>
+      </form>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% if asig.heredado and asig.responsable and not asig.equivalencia and asig.con_equivalencias and not asig.cerrada %}
+    <form method="POST" action="{{ url_for('admin_cita_asignacion', cita_id=cita.id, accion='equivalencia') }}" class="sg-botones" id="acreditar-equivalencia" style="margin-bottom:12px;">
+      {{ csrf() }}<input type="hidden" name="version" value="{{ asig.version }}">
+      <select name="revision_servicio" required aria-label="Equivalencia en el catálogo"
+        style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;"><option value="">Equivalencia en el catálogo…</option>
+        {% for s in PR.CATALOGO %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+      <button class="btn btn-outline adm-btn">Acreditar equivalencia (revisión humana)</button>
+    </form>{% endif %}
+
+    {% if ux3 %}{# UX-03 · plazo, pausa por saldo y siguiente opción #}
+    {% if ux3.aviso %}<div class="adm-err" role="alert">{{ ux3.aviso }}</div>{% endif %}
+    {% if ux3.subsidio %}<div class="sg-aviso" role="note" data-subsidio>Canje a $0: define quién paga al profesional invitado antes de delegarla. Tú puedes atenderla.</div>{% endif %}
+    {% if asig.pendiente and ux3.vencida %}<div class="sg-aviso" role="note" data-vencida>El plazo de respuesta venció. Se cierra sola con la próxima acción; el cliente ya puede elegir a otra persona.</div>
+    {% elif asig.pendiente and ux3.ventana and asig.respuesta == 'sin_respuesta' %}<p class="sg-nota" data-plazo>Plazo de respuesta: {{ ux3.ventana.vence_en[11:16]|hora_legible }}</p>{% endif %}
+    {% if ux3.afectada %}<div class="pr-caja" data-afectada="{{ ux3.afectada.etapa }}"><h3>En pausa por un saldo pendiente</h3>
+      <p class="sg-nota">{{ ux3.ETAPAS[ux3.afectada.etapa] }}. El cliente puede elegir a otra persona sin saber el motivo.</p>
+      {% if ux3.afectada.etapa == 'aceptada_por_ambos' %}<form method="POST" action="{{ url_for('admin_mantener_afectada', prop_id=asig.pendiente.id) }}" class="sg-botones">{{ csrf() }}<input name="motivo" required maxlength="200" placeholder="Motivo para mantenerla" aria-label="Motivo para mantener la cita"><button class="btn btn-outline adm-btn">Mantener esta cita</button></form>{% endif %}
+      <a href="{{ url_for('admin_saldos') }}">Ver saldos</a></div>{% endif %}
+    {% if ux3.siguiente and not asig.pendiente and ux3.zona and not ux3.subsidio %}<div class="pr-caja" data-siguiente="{{ ux3.siguiente.profesional_id }}"><h3>Siguiente opción: {{ ux3.siguiente.nombre }}</h3>
+      <p class="sg-nota">{{ ux3.siguiente.razon_orden|join(' · ') or 'Disponible' }}{% if ux3.siguiente.minutos is none %} · traslado por confirmar{% endif %}. También puede elegirla el cliente.</p></div>{% endif %}
+    {% endif %}
+    {% if not asig.cerrada %}
+      {% set pen = asig.pendiente %}
+      {% if pen %}
+      <div class="pr-caja" data-propuesta="{{ pen.id }}">
+        {% set respondio = asig.portal and asig.respuesta in ('por_confirmar', 'condiciones_cambiaron') %}
+        <h3 data-encabezado-propuesta>{% if respondio %}Por confirmar con NomadCuts · {{ pen.nombre }}{% else %}Esperando respuesta de {{ pen.nombre }}{% endif %}</h3>
+        {% if asig.portal %}<p data-respuesta-portal="{{ asig.respuesta }}"><span class="adm-badge {{ 'gold' if asig.respuesta == 'por_confirmar' else '' }}">{{ PR.ESTADO_RESPUESTA[asig.respuesta] }}</span>
+          {% if asig.respuesta == 'por_confirmar' %}{{ pen.nombre }} respondió en el portal que puede atenderla. La decisión final es tuya.
+          {% elif asig.respuesta == 'condiciones_cambiaron' %}<span data-cambios="{{ asig.cambios_respuesta|join(',') }}">{{ pen.nombre }} debe volver a confirmar en el portal: cambió
+            {{ PR.etiquetas(asig.cambios_respuesta) }}.</span>{% endif %}</p>{% endif %}
+        <p class="sg-nota">Propuesta del {{ pen.creada_en[:16]|replace('T', ' ') }} · zona aproximada: {{ pen.zona }}.
+          {% if asig.responsable %}{{ asig.responsable.nombre }} sigue a cargo hasta que se acepte el relevo.{% endif %}</p>
+        <p class="sg-nota" style="margin-top:8px;">Texto para invitar (solo servicio, zona, fecha y hora; no se envía solo):</p>
+        <div class="pr-texto" id="pr-texto">{{ PR.texto_invitacion(cita, pen.zona, pen.revision_servicio) }}</div>
+        {% if asig.portal %}{% set conf = asig.conformidad %}
+        <div class="pr-caja" id="conformidad" data-conformidad="{{ conf.estado }}" style="margin-top:12px;">
+          <h3>Conformidad del cliente con {{ pen.nombre }} · <span class="adm-badge {{ 'gold' if conf.estado == 'vigente' }}">{{ PR.ESTADO_CONFORMIDAD[conf.estado] }}</span></h3>
+          {% if conf.estado == 'vigente' %}<p class="sg-nota">Registrada para estas condiciones: {{ PO.TIPOS_CONFORMIDAD[conf.fila.tipo] }} · {{ conf.fila.registrada_en[:16]|replace('T', ' ') }}.</p>
+          {% else %}
+          {% if conf.estado == 'reconsultar' %}<p class="sg-nota" data-cambios-cliente="{{ conf.cambios|join(',') }}">La conformidad anterior era para otras condiciones
+            (cambió {{ PR.etiquetas(conf.cambios) }}). Vuelve a consultar al cliente.</p>{% endif %}
+          <p class="sg-nota">Texto para copiar y enviar tú al cliente, con las condiciones actuales (no se envía solo; no es consentimiento comercial):</p>
+          <div class="pr-texto" id="texto-conformidad">{{ PO.texto_conformidad(cita, pen.nombre, PR.servicio_efectivo(cita, pen.revision_servicio), conf.estado == 'reconsultar') }}</div>
+          <form method="POST" action="{{ url_for('admin_conformidad', cita_id=cita.id) }}" class="sg-botones" style="margin-top:10px;">
+            {{ csrf() }}<input type="hidden" name="propuesta" value="{{ pen.id }}"><input type="hidden" name="vista" value="{{ asig.vista }}">
+            <select name="tipo" required aria-label="Conformidad" style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;">
+              <option value="">El cliente aceptó…</option>{% for k, n in PO.TIPOS_CONFORMIDAD.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
+            <input name="nota" maxlength="200" placeholder="Nota interna (opcional)" aria-label="Nota" style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;">
+            <button class="btn btn-outline adm-btn">Registrar conformidad</button>
+          </form>{% endif %}
+        </div>
+        {% endif %}
+        {% if not (asig.portal and asig.respuesta == 'condiciones_cambiaron') %}
+        <form method="POST" action="{{ url_for('admin_propuesta', prop_id=pen.id, accion='aceptar') }}" class="sg-botones" style="margin-top:12px;">
+          {{ csrf() }}<input type="hidden" name="origen" value="{{ 'portal' if respondio else 'externo' }}"><input type="hidden" name="vista" value="{{ asig.vista }}">
+          {% if asig.responsable %}<div class="adm-field" style="width:100%;"><label for="ac-mot">Motivo del relevo (obligatorio: sustituye a {{ asig.responsable.nombre }})</label>
+            <input id="ac-mot" name="motivo" required maxlength="200"></div>{% endif %}
+          <label class="pr-chk" style="display:flex;"><input type="checkbox" name="zona_validada" value="1" required>
+            Revisé la zona, la hora, el traslado y la aptitud</label>
+          {% if respondio and asig.conformidad and asig.conformidad.estado != 'vigente' %}<p class="sg-nota" data-quien-actua="administrador" style="margin:0;">
+            Para confirmar falta la <b>conformidad del cliente</b> con las condiciones actuales: te toca a ti (consulta al cliente y regístrala arriba).</p>
+          {% elif respondio %}<button class="btn btn-primary adm-btn" data-confirmar-portal>Confirmar asignación</button>
+          {% elif asig.portal %}<button class="btn btn-outline adm-btn">Registrar aceptación recibida por fuera del portal</button>
+          {% else %}<button class="btn btn-primary adm-btn">Registrar que aceptó</button>{% endif %}
+        </form>
+        {% endif %}
+        <form method="POST" action="{{ url_for('admin_propuesta', prop_id=pen.id, accion='rechazar') }}" class="sg-botones" style="margin-top:10px;">
+          {{ csrf() }}<input type="hidden" name="vista" value="{{ asig.vista }}">
+          <select name="motivo" aria-label="Motivo del rechazo" style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;">
+            {% for k, n in PR.MOTIVOS_RECHAZO.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
+          <input type="text" name="detalle" maxlength="200" placeholder="Detalle (obligatorio si es «Otro»)" aria-label="Detalle"
+                 style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;">
+          <button class="btn btn-outline adm-btn">Registrar que declinó</button>
+        </form>
+        <form method="POST" action="{{ url_for('admin_propuesta', prop_id=pen.id, accion='retirar') }}" class="sg-botones" style="margin-top:10px;">
+          {{ csrf() }}<input type="hidden" name="vista" value="{{ asig.vista }}">
+          <input type="text" name="motivo" required maxlength="200" placeholder="Motivo para retirarla" aria-label="Motivo para retirar"
+                 style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;">
+          <button class="btn btn-outline adm-btn">Retirar propuesta</button>
+        </form>
+      </div>
+      {% else %}
+      {% set otros = habilitados|rejectattr('id', 'equalto', asig.responsable.profesional_id if asig.responsable else 0)|list %}
+      <div class="sg-botones" style="margin-bottom:12px;">
+        {% if not asig.responsable or asig.responsable.rol != 'titular' %}
+        <form method="POST" action="{{ url_for('admin_cita_asignacion', cita_id=cita.id, accion='asumir') }}" class="sg-botones" style="margin:0;">
+          {{ csrf() }}<input type="hidden" name="vista" value="{{ asig.vista_ficha }}"><input type="hidden" name="version" value="{{ asig.version }}">
+          {% if asig.responsable %}<input type="text" name="motivo" required maxlength="200" placeholder="Motivo del relevo" aria-label="Motivo"
+            style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;">{% endif %}
+          {% if asig.heredado %}<select name="revision_servicio" required aria-label="Equivalencia en el catálogo"
+            style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;"><option value="">Equivalencia (servicio heredado)…</option>
+            {% for s in PR.CATALOGO %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>{% endif %}
+          <button class="btn btn-primary adm-btn">La atiendo yo</button>
+        </form>
+        {% endif %}
+      </div>
+      {% if otros %}
+      <details class="pr-caja" id="proponer" open>
+        <summary style="cursor:pointer;font-weight:600;">Proponer a un profesional habilitado</summary>
+        <form method="POST" action="{{ url_for('admin_cita_asignacion', cita_id=cita.id, accion='proponer') }}" class="adm-form" style="margin-top:10px;">
+          {{ csrf() }}<input type="hidden" name="vista" value="{{ asig.vista_ficha }}"><input type="hidden" name="clave" value="{{ clave_prop }}">
+          <div class="adm-field"><label for="pr-prof">Profesional</label><select id="pr-prof" name="profesional">
+            {% for p in otros %}<option value="{{ p.id }}">{{ p.nombre }} · {{ p.servicios_l|join(', ') }}{% if p.zonas %} · zonas: {{ p.zonas }}{% endif %}</option>{% endfor %}</select></div>
+          <div class="adm-field"><label for="pr-zona">Zona aproximada (sin dirección exacta)</label>
+            <input id="pr-zona" name="zona" required maxlength="80" placeholder="Ej.: Costa del Este"></div>
+          {% if asig.heredado %}<div class="adm-field"><label for="pr-rev">Equivalencia en el catálogo (revisión humana, obligatoria: servicio heredado)</label>
+            <select id="pr-rev" name="revision_servicio" required><option value="">Elige el servicio equivalente…</option>{% for s in PR.CATALOGO %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></div>{% endif %}
+          <p class="sg-nota" style="margin:0;">Comprueba el servicio y la zona declarada del profesional. Registrar la
+            propuesta no avisa a nadie ni cambia la reserva.</p>
+          <div><button class="btn btn-outline adm-btn">Registrar propuesta</button></div>
+        </form>
+      </details>
+      <details class="pr-caja" id="reasignar">
+        <summary style="cursor:pointer;font-weight:600;">Asignar directamente (ya aceptó por fuera)</summary>
+        <form method="POST" action="{{ url_for('admin_cita_asignacion', cita_id=cita.id, accion='reasignar') }}" class="adm-form" style="margin-top:10px;">
+          {{ csrf() }}<input type="hidden" name="vista" value="{{ asig.vista_ficha }}"><input type="hidden" name="version" value="{{ asig.version }}">
+          <div class="adm-field"><label for="ra-prof">Profesional</label><select id="ra-prof" name="profesional">
+            {% for p in otros %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</select></div>
+          <div class="adm-field"><label for="ra-mot">Motivo{{ ' (obligatorio: hay responsable)' if asig.responsable }}</label>
+            <input id="ra-mot" name="motivo" maxlength="200" {{ 'required' if asig.responsable }}></div>
+          {% if asig.heredado %}<div class="adm-field"><label for="ra-rev">Equivalencia en el catálogo (revisión humana, obligatoria: servicio heredado)</label>
+            <select id="ra-rev" name="revision_servicio" required><option value="">Elige el servicio equivalente…</option>{% for s in PR.CATALOGO %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></div>{% endif %}
+          <label class="pr-chk" style="display:flex;"><input type="checkbox" name="zona_validada" value="1" required>
+            Revisé la zona y el tiempo de traslado</label>
+          <div><button class="btn btn-outline adm-btn">Asignar</button></div>
+        </form>
+      </details>
+      {% elif not habilitados %}
+      <p class="sg-nota">No hay profesionales habilitados. <a href="{{ url_for('admin_profesionales') }}">Gestionar perfiles →</a></p>
+      {% endif %}
+      {% endif %}
+      <p class="sg-nota">Aceptar una propuesta no confirma la reserva ni el pago; registrar un rechazo no cancela la cita.
+        El dinero recibido no se reasigna al cambiar de responsable.</p>
+    {% endif %}
+
+    {% if asig.relevo %}
+    <div class="pr-caja" id="relevo" data-relevo="{{ asig.relevo.id }}" style="margin-top:12px;">
+      <h3>Relevo solicitado por {{ asig.relevo.nombre }}</h3>
+      <p class="sg-nota">{{ PR.MOTIVOS_RECHAZO.get(asig.relevo.motivo, asig.relevo.motivo) }}{% if asig.relevo.detalle %} · {{ asig.relevo.detalle }}{% endif %}
+        · {{ asig.relevo.creada_en[:16]|replace('T', ' ') }}. Sigue a cargo hasta que propongas o asignes a otra persona.</p>
+      <form method="POST" action="{{ url_for('admin_resolver_relevo', relevo_id=asig.relevo.id) }}" class="sg-botones">
+        {{ csrf() }}<input name="resolucion" required maxlength="200" placeholder="Resolución (p. ej. sí podrá llegar)" aria-label="Resolución"
+          style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;">
+        <button class="btn btn-outline adm-btn">Cerrar sin cambiar responsable</button>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if eventos_portal %}
+    <h3 class="sg-paso" style="margin-top:16px;">Portal</h3>
+    <ul class="sg-hist" data-portal-eventos="{{ eventos_portal|length }}">{% for e in eventos_portal %}
+      <li><b data-accion-portal="{{ e.accion }}">{{ PO.ACCIONES_PORTAL.get(e.accion, e.accion) }}</b> · {{ e.creado_en[:16]|replace('T', ' ') }}
+        · {{ e.rol }} {{ e.usuario }}{% if e.detalle and e.accion != 'conformidad' %} · {{ PR.MOTIVOS_RECHAZO.get(e.detalle, e.detalle) }}{% endif %}</li>
+    {% endfor %}</ul>
+    {% endif %}
+
+    {% if asig.historial %}
+    <h3 class="sg-paso" style="margin-top:16px;">Historial de asignación</h3>
+    <ul class="sg-hist" data-historial="{{ asig.historial|length }}">{% for e in asig.historial %}
+      <li><b data-accion="{{ e.accion }}">{{ PR.etiqueta_evento(e) }}</b>{% if e.prof %} · {{ e.prof }}{% endif %}
+        {% if e.anterior %} (antes: {{ e.anterior }}){% endif %} · {{ e.creado_en[:16]|replace('T', ' ') }} · {{ e.usuario }}
+        {% if e.motivo %} · motivo: {{ PR.MOTIVOS_RECHAZO.get(e.motivo, e.motivo) }}{% endif %}{% if e.detalle %} · {{ e.detalle }}{% endif %}</li>
+    {% endfor %}</ul>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  {% if not disponible %}
+  <div class="pg-vacio" style="margin-top:20px;">
+    <h2>Registro de pagos no activado</h2>
+    <p>La migración 0003 todavía no se aplicó en esta base. La cita y el panel funcionan igual;
+       los pagos podrán registrarse cuando se active.</p>
+  </div>
+  {% else %}
+  {% set r = resumen %}
+  <section class="pg-sec" aria-labelledby="t-res" id="pagos">
+    <h2 class="pg-h2" id="t-res">Pagos de esta cita</h2>
+    {% set pv = cobro_presentar(cita) %}
+    {#- UX-02: lo PACTADO al crear la solicitud (0021) frente al dinero verificado; la misma lectura que ve el cliente. -#}
+    <p class="pg-note" data-cobro-previsto="{{ pv.modo or 'sin_acuerdo' }}" data-caso-cobro="{{ pv.caso }}"><strong>Acuerdo de cobro:</strong>
+      {% if pv.acuerdo_conocido %}{% if pv.modo == 'cubierto' %}servicio cubierto (total pactado $0.00){% elif pv.pactado %}anticipo pactado {{ dinero(pv.pactado) }}{% else %}sin anticipo · se paga al terminar{% endif %}{% if pv.origen %} · origen {{ {'web': 'web nueva', 'clasico': 'formulario clásico', 'admin': 'documentado por NomadCuts'}.get(pv.origen, pv.origen) }}{% endif %}
+      {% else %}sin acuerdo guardado (cita anterior a 0021 o creada a mano){% endif %}
+      <br><strong>Situación:</strong> <span data-cobro-titulo>{{ pv.titulo }}</span>{% if pv.detalle %} · {{ pv.detalle }}{% endif %}</p>
+    {% if pv.discrepancia %}<div class="pg-aviso" role="note" data-discrepancia-cobro><strong>Revisar cobro.</strong> {{ pv.discrepancia }}</div>{% endif %}
+    {% if not pv.acuerdo_conocido and cita.estado not in ('rechazada', 'completada', 'no_asistio') and acuerdo_editable %}
+    <form method="POST" action="{{ url_for('admin_cita_acuerdo', cita_id=cita.id) }}" class="pg-form adm-acuerdo" data-documentar-acuerdo>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="acuerdo-monto">Anticipo acordado con el cliente (USD; 0 = sin anticipo)</label>
+      <input id="acuerdo-monto" name="monto" inputmode="decimal" required placeholder="10.00">
+      <button class="btn btn-outline" type="submit">Documentar acuerdo</button>
+      <p class="pg-note">Solo si lo acordaste de forma explícita (WhatsApp, llamada). No se cobra nada; queda guardado y no se puede sobrescribir.</p>
+    </form>
+    {% endif %}
+    <p class="pg-note">Solo cuentan los movimientos <strong>recibidos</strong>. Confirmar una cita no registra ningún pago.
+      {% if r.pendiente_de_confirmar %}Hay {{ dinero(r.pendiente_de_confirmar) }} declarado y pendiente de verificar: no financia devoluciones hasta confirmarlo.{% endif %}</p>
+    {% if r.saldo_desconocido %}
+    <div class="pg-aviso" role="note"><strong>Saldo desconocido.</strong>
+      {% if r.cobertura == 'anterior' %}Esta cita es anterior al registro de pagos (desde {{ registro_desde }}): pudo pagarse sin dejar constancia.{% else %}La fecha de la cita no es válida, así que no se puede ubicar respecto al registro de pagos.{% endif %}
+      Se muestran solo los movimientos documentados; no se infiere deuda ni pago y no sirve como base de liquidación.</div>
+    {% endif %}
+    <div class="pg-kpis">
+      <div class="pg-kpi">{% if r.precio is none %}<b class="sin">Sin precio</b>{% else %}<b>{{ dinero(r.precio) }}</b>{% endif %}<span>Precio acordado</span></div>
+      <div class="pg-kpi"><b>{{ dinero(r.depositos) }}</b><span>Depósitos recibidos</span></div>
+      <div class="pg-kpi"><b>{{ dinero(r.adicionales) }}</b><span>Pagos adicionales</span></div>
+      <div class="pg-kpi"><b class="oro">{{ dinero(r.recibido) }}</b><span>Total recibido</span></div>
+      <div class="pg-kpi"><b>{{ dinero(r.reembolsado) }}</b><span>Reembolsos{% if r.excedente_devuelto %} · {{ dinero(r.excedente_devuelto) }} de excedente{% endif %}{% if r.devolucion_pendiente %} · {{ dinero(r.devolucion_pendiente) }} pendiente de devolver{% endif %}</span></div>
+      <div class="pg-kpi">{% if r.saldo_desconocido %}<b class="sin">Saldo desconocido · {{ 'cita anterior al registro' if r.cobertura == 'anterior' else 'fecha no válida' }}</b>{% elif r.saldo_pendiente is none %}<b class="sin">Sin datos</b>{% else %}<b class="{{ 'alerta' if r.saldo_pendiente else '' }}">{{ dinero(r.saldo_pendiente) }}</b>{% endif %}<span>Saldo pendiente</span></div>
+      <div class="pg-kpi"><b class="{{ 'alerta' if r.saldo_a_favor else '' }}">{{ dinero(r.saldo_a_favor) }}</b><span>Saldo a favor del cliente</span></div>
+      <div class="pg-kpi"><b>{{ dinero(r.neto_servicio if cita.estado == 'completada' else r.cobrado_neto) }}</b>
+        <span>{% if cita.estado == 'completada' and r.saldo_desconocido %}Neto documentado{% elif cita.estado == 'completada' %}Neto del servicio{% elif cita.estado == 'no_asistio' %}Anticipo retenido{% else %}Anticipos netos{% endif %}</span></div>
+    </div>
+    {% if r.reembolso_servicio and r.saldo_pendiente %}
+    <p class="pg-aviso" role="note"><strong>Política pendiente.</strong> Con la regla vigente, el reembolso del servicio
+      ({{ dinero(r.reembolso_servicio) }}) deja {{ dinero(r.saldo_pendiente) }} como saldo pendiente. Falta decidir si una devolución
+      rebaja definitivamente el precio o si corresponde volver a cobrar. Este saldo <strong>no se usa para pedir dinero ni genera
+      recordatorios de cobro</strong>. Un reembolso del servicio es un gesto comercial (dinero que vuelve al cliente); si lo que hubo
+      fue un error al registrar un pago, no uses un reembolso: anula ese movimiento y registra la corrección.</p>
+    {% endif %}
+    {% set liq_ok, liq_motivo = P.estado_liquidacion(cita, movs, registro_desde=registro_desde, piloto=piloto) %}
+    <p class="pg-note" data-liquidacion="{{ 'si' if liq_ok else 'no' }}">Liquidación futura (simulación, sin comisiones reales):
+      {% if liq_ok %}<strong>Liquidable</strong>{% else %}<strong class="alerta">No liquidable</strong> · {{ P.MOTIVOS_NO_LIQUIDABLE.get(liq_motivo, liq_motivo) }}{% endif %}</p>
+    <div class="pg-botones">
+      <a class="btn btn-primary" href="#registrar-pago" onclick="document.getElementById('registrar-pago').open=true">Registrar pago</a>
+      <a class="btn btn-outline" href="#registrar-reembolso" onclick="document.getElementById('registrar-reembolso').open=true">Registrar reembolso</a>
+    </div>
+  </section>
+
+  {% set corrige = f.corrige_pago_id or request.args.get('corrige', '') %}
+  <details class="pg-form" id="registrar-pago" {% if tipo_inicial or corrige or (error and f.tipo) %}open{% endif %}>
+    <summary>{% if corrige %}Registrar corrección del pago #{{ corrige }}{% else %}Registrar pago{% endif %}</summary>
+    <form method="POST" action="{{ url_for('registrar_pago', cita_id=cita.id) }}" class="pg-campos" novalidate>
+      {{ csrf() }}
+      <input type="hidden" name="clave" value="{{ f.clave if (error and f.clave and f.tipo) else clave_pago }}">
+      {% if corrige %}<input type="hidden" name="corrige_pago_id" value="{{ corrige }}">{% endif %}
+      <div class="pg-campo"><label for="p-tipo">Tipo</label>
+        <select id="p-tipo" name="tipo" required>
+          {% for k in P.TIPOS_COBRO %}<option value="{{ k }}" {% if tipo_inicial == k %}selected{% endif %}>{{ P.TIPOS[k] }}</option>{% endfor %}
+        </select></div>
+      <div class="pg-campo"><label for="p-metodo">Método</label>
+        <select id="p-metodo" name="metodo" required data-ref="p-ref">
+          {% for k, n in P.METODOS.items() %}<option value="{{ k }}" {% if metodo_inicial == k %}selected{% endif %}>{{ n }}</option>{% endfor %}
+        </select></div>
+      <div class="pg-campo"><label for="p-monto">Monto (USD)</label>
+        <input id="p-monto" name="monto" inputmode="decimal" autocomplete="off" placeholder="25.00" value="{{ f.monto or '' }}" required>
+        <small>Hasta 2 decimales. Debe ser mayor que cero.</small></div>
+      <div class="pg-campo"><label for="p-ref">Referencia</label>
+        <input id="p-ref" name="referencia" autocomplete="off" value="{{ f.referencia or '' }}" placeholder="N.º de transacción">
+        <small>Obligatoria para Yappy y transferencia.</small></div>
+      <div class="pg-campo"><label for="p-estado">Estado</label>
+        <select id="p-estado" name="estado">
+          <option value="recibido">Recibido (ya lo verifiqué)</option>
+          <option value="pendiente" {% if f.estado == 'pendiente' %}selected{% endif %}>Pendiente de verificar</option>
+        </select></div>
+      <div class="pg-campo"><label for="p-receptor">Quién lo recibió</label>
+        <select id="p-receptor" name="receptor">
+          <option value="plataforma">Plataforma (NomadCuts)</option>
+          {% if cobro_prof %}<option value="profesional" {% if f.receptor == 'profesional' %}selected{% endif %}>Profesional (indica quién)</option>
+          {% else %}<option value="profesional" disabled>Profesional (próximamente)</option>{% endif %}
+        </select></div>
+      {% if cobro_prof %}<div class="pg-campo"><label for="p-prof">Profesional que lo recibió</label>
+        <select id="p-prof" name="profesional_id"><option value="">— Solo si lo recibió un profesional —</option>
+          {% for p in cobro_prof %}<option value="{{ p.id }}" {% if f.profesional_id|string == p.id|string %}selected{% endif %}>{{ p.nombre }}</option>{% endfor %}
+        </select></div>{% endif %}
+      <div class="pg-campo ancho"><label for="p-nota">{% if corrige %}Motivo de la corrección (obligatorio){% else %}Nota (opcional){% endif %}</label>
+        <input id="p-nota" name="nota" maxlength="500" value="{{ f.nota or '' }}" {% if corrige %}required{% endif %}></div>
+      <button type="submit" class="btn btn-primary">Guardar pago</button>
+    </form>
+  </details>
+
+  {% set reembolsables = movs|selectattr('reembolsable')|list %}
+  <details class="pg-form" id="registrar-reembolso" {% if error and f.categoria %}open{% endif %}>
+    <summary>Registrar reembolso</summary>
+    {% if reembolsables %}
+    <form method="POST" action="{{ url_for('registrar_reembolso', cita_id=cita.id) }}" class="pg-campos" novalidate>
+      {{ csrf() }}
+      <input type="hidden" name="clave" value="{{ f.clave if (error and f.clave and f.categoria) else clave_reembolso }}">
+      <div class="pg-campo ancho"><label for="r-pago">Pago que se devuelve</label>
+        <select id="r-pago" name="pago_id" required>
+          {% for m in reembolsables %}<option value="{{ m.id }}" data-disponible="{{ dinero(m.reembolsable) }}" {% if f.pago_id == m.id|string %}selected{% endif %}>#{{ m.id }} · {{ P.TIPOS[m.tipo] }} · {{ dinero(m.monto_centavos) }}</option>{% endfor %}
+        </select>
+        {% set elegido = (reembolsables|selectattr('id', 'equalto', (f.pago_id|int if f.pago_id else 0))|first) or reembolsables[0] %}
+        <small id="r-disponible-pago" aria-live="polite">Disponible de este pago: <b>{{ dinero(elegido.reembolsable) }}</b></small></div>
+      <div class="pg-campo"><label for="r-cat">Qué se devuelve</label>
+        <select id="r-cat" name="categoria" required>
+          <option value="excedente" {% if f.categoria == 'excedente' or (not f.categoria and excedente_disponible > 0) %}selected{% endif %}>Excedente (cobrado de más)</option>
+          <option value="servicio" {% if f.categoria == 'servicio' or (not f.categoria and excedente_disponible <= 0) %}selected{% endif %}>Reembolso del servicio</option>
+        </select>
+        <small>Excedente disponible de la cita: <b>{{ dinero(excedente_disponible if excedente_disponible > 0 else 0) }}</b>
+          (para toda la cita: solo cobros recibidos, descontando devoluciones hechas y pendientes)</small></div>
+      <div class="pg-campo"><label for="r-monto">Monto (USD)</label>
+        <input id="r-monto" name="monto" inputmode="decimal" autocomplete="off" value="{{ f.monto or '' }}" required></div>
+      <div class="pg-campo"><label for="r-por">Quién devuelve el dinero</label>
+        <select id="r-por" name="devuelto_por">
+          <option value="plataforma">Plataforma (NomadCuts)</option>
+          <option value="profesional" disabled>Profesional (próximamente)</option>
+        </select></div>
+      <div class="pg-campo"><label for="r-metodo">Método</label>
+        <select id="r-metodo" name="metodo" data-ref="r-ref">
+          {% for k, n in P.METODOS.items() %}<option value="{{ k }}" {% if f.metodo == k %}selected{% endif %}>{{ n }}</option>{% endfor %}
+        </select></div>
+      <div class="pg-campo"><label for="r-ref">Referencia de la devolución</label>
+        <input id="r-ref" name="referencia" autocomplete="off" value="{{ f.referencia or '' }}">
+        <small>Obligatoria para Yappy y transferencia.</small></div>
+      <div class="pg-campo ancho"><label for="r-motivo">Motivo (obligatorio)</label>
+        <input id="r-motivo" name="motivo" maxlength="500" value="{{ f.motivo or '' }}" required></div>
+      <p class="pg-note ancho" style="margin:0;">Solo se registra. NomadCuts no ejecuta devoluciones: hazla primero desde Yappy, el banco o en efectivo.</p>
+      <button type="submit" class="btn btn-primary">Guardar reembolso</button>
+    </form>
+    {% else %}
+    <p class="pg-note" style="padding:0 18px 18px;">No hay pagos recibidos con importe disponible para devolver.</p>
+    {% endif %}
+  </details>
+
+  <section class="pg-sec" aria-labelledby="t-mov" id="historial">
+    <h2 class="pg-h2" id="t-mov">Historial de movimientos</h2>
+    {% if movs %}
+    <div class="pg-mov">
+      {% for m in movs %}
+      <div class="pg-fila {{ m.estado }}">
+        <div>
+          <div class="titulo">{{ P.TIPOS[m.tipo] }}{% if m.categoria %} · {{ P.CATEGORIAS_REEMBOLSO[m.categoria] }}{% endif %} <span class="pg-badge {{ m.estado }}">{{ P.ESTADOS[m.estado] }}</span></div>
+          <div class="detalle">
+            #{{ m.id }} · {{ P.METODOS[m.metodo] }}{% if m.referencia_externa %} · ref. {{ m.referencia_externa }}{% endif %}
+            · {% if m.tipo == 'reembolso' %}devuelto por{% else %}recibido por{% endif %} {{ P.RECEPTORES[m.receptor]|lower }}{% if m.profesional_id and cobro_prof %} ({{ (cobro_prof|selectattr('id', 'equalto', m.profesional_id)|map(attribute='nombre')|first) or ('#' ~ m.profesional_id) }}){% endif %}
+            · {{ (m.recibido_en or m.creado_en)[:16]|replace('T', ' ') }}
+            {% if m.reembolsa_pago_id %} · devuelve el pago #{{ m.reembolsa_pago_id }}{% endif %}
+            {% if m.corrige_pago_id %} · corrige el pago #{{ m.corrige_pago_id }}{% endif %}
+            {% if m.nota %}<br>“{{ m.nota }}”{% endif %}
+          </div>
+        </div>
+        <div class="monto {{ 'neg' if m.tipo == 'reembolso' else '' }}">{{ '−' if m.tipo == 'reembolso' else '' }}{{ dinero(m.monto_centavos) }}</div>
+        <div class="acciones">
+          {% if m.estado == 'pendiente' %}
+          <form method="POST" action="{{ url_for('cambiar_estado_pago', pago_id=m.id) }}">{{ csrf() }}
+            <input type="hidden" name="estado" value="recibido"><button class="btn btn-primary pg-mini">Marcar recibido</button></form>
+          <form method="POST" action="{{ url_for('cambiar_estado_pago', pago_id=m.id) }}">{{ csrf() }}
+            <input type="hidden" name="estado" value="rechazado"><input type="text" name="motivo" placeholder="Motivo del rechazo" required aria-label="Motivo del rechazo">
+            <button class="btn btn-outline pg-mini">Rechazar</button></form>
+          {% elif m.estado == 'recibido' %}
+          <form method="POST" action="{{ url_for('cambiar_estado_pago', pago_id=m.id) }}"
+                onsubmit="return confirm('¿Anular el movimiento #{{ m.id }}? Queda en el historial y deja de contar.')">{{ csrf() }}
+            <input type="hidden" name="estado" value="anulado"><input type="text" name="motivo" placeholder="Motivo de la anulación" required aria-label="Motivo de la anulación">
+            <button class="btn btn-outline pg-mini">Anular</button></form>
+          {% elif m.estado == 'anulado' and m.tipo != 'reembolso' and not (movs|selectattr('corrige_pago_id', 'equalto', m.id)|rejectattr('estado', 'in', ['anulado', 'rechazado'])|list) %}
+          <a class="pg-link" href="{{ url_for('admin_cita', cita_id=cita.id, corrige=m.id, tipo=m.tipo, metodo=m.metodo) }}#registrar-pago">Registrar corrección →</a>
+          {% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="pg-vacio">Todavía no hay movimientos en esta cita.</div>
+    {% endif %}
+  </section>
+
+  {% if eventos %}
+  <section class="pg-sec" aria-labelledby="t-bit" id="bitacora">
+    <h2 class="pg-h2" id="t-bit">Bitácora</h2>
+    <p class="pg-note">Cada registro, corrección y cambio de estado con fecha, responsable y motivo. No se puede editar.</p>
+    <ul class="pg-bitacora">
+      {% for e in eventos %}
+      <li><b>{{ e.creado_en[:16]|replace('T', ' ') }}</b> · {{ e.usuario }} ·
+        {% if e.accion in ('registro', 'correccion') %}{{ 'Corrigió con' if e.accion == 'correccion' else 'Registró' }} {{ P.TIPOS[e.tipo]|lower }} #{{ e.pago_id }} ({{ dinero(e.monto_centavos) }}, {{ P.ESTADOS[e.estado_nuevo]|lower }})
+        {% else %}Cambió #{{ e.pago_id }} de {{ P.ESTADOS[e.estado_anterior]|lower }} a {{ P.ESTADOS[e.estado_nuevo]|lower }}{% endif %}
+        {% if e.motivo %} — “{{ e.motivo }}”{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+  {% endif %}
+  {% if r5 and (r5.sin_constancia or r5.aviso or (r5.acreditada and r5.acreditada.origen == 'acreditacion')) %}
+  <section class="pg-sec" id="visita" data-visita="{{ 'dudosa' if r5.sin_constancia else 'acreditada' }}"><h2 class="pg-h2">Constancia de la visita</h2>
+    {% if r5.aviso %}<p class="pg-note" role="alert">{{ r5.aviso }}</p>{% endif %}
+    {% if not r5.sin_constancia %}<p>Acreditada a mano. Vuelve a contar para sugerencias y recordatorios.</p>
+    {% elif r5.cierre_abierto %}<p>Tiene un cierre por revisar. Hasta entonces no se usa para sugerir otra visita ni para recordatorios.</p>
+    {% else %}<p>Está completada, pero sin cierre validado ni prestador registrado. Sigue en el historial y no se usa para sugerencias ni recordatorios.</p>
+    <form method="POST" action="{{ url_for('admin_acreditar_visita', cita_id=cita.id) }}" class="adm-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="adm-field"><label for="ac-prof">Quién la hizo</label><select id="ac-prof" name="profesional_id" required><option value="">Elige</option>{% for p in r5.personas %}<option value="{{ p.id }}">{{ p.nombre }}</option>{% endfor %}</select></div>
+      <div class="adm-field"><label for="ac-mot">Cómo lo sabes</label><input id="ac-mot" name="motivo" required maxlength="300"></div>
+      <div><button class="btn btn-outline">Acreditar esta visita</button></div></form>{% endif %}
+  </section>{% endif %}
+  {% if r5 and (r5.origen or r5.estilo != 'sin_permiso') %}
+  <section class="pg-sec" data-permiso-estilo="{{ r5.estilo }}"><h2 class="pg-h2">Repetición y estilo</h2>
+    {% if r5.origen %}<p>Repite la <a href="{{ url_for('admin_cita', cita_id=r5.origen) }}">cita #{{ r5.origen }}</a>.</p>{% endif %}
+    <p>Permiso de estilo: <b>{{ {'sin_permiso': 'no autorizado', 'activo': 'activo', 'en_espera': 'autorizado; vale cuando se confirme', 'sin_efecto': 'sin efecto (cambió la persona, la cita o la ficha)', 'retirado': 'retirado por el cliente'}[r5.estilo] }}</b>. El contenido es privado y no se muestra aquí.</p>
+  </section>{% endif %}
+  {% if op %}
+  <section class="pg-sec" id="incidencia" aria-labelledby="t-inc">
+    <h2 class="pg-h2" id="t-inc">Cancelación o inasistencia</h2>
+    {% if op.aviso %}<p class="pg-note" role="alert" data-aviso-inc>{{ op.aviso }}</p>{% endif %}
+    {% if op.ok %}<p class="pg-note" role="status">Registrada. El anticipo queda para revisión en Operación.</p>{% endif %}
+    {% if op.inc %}
+    <p data-incidencia="{{ op.inc.tipo }}">{{ op.OP.TIPOS[op.inc.tipo] }} · parte: {{ op.OP.PARTES[op.inc.parte] }} · avisó: {{ op.inc.aviso_por }} · {{ op.inc.motivo }}<br>
+      Anticipo: <b>{{ op.OP.DESTINOS[op.inc.destino_anticipo] }}</b>{% if op.inc.resolucion %} — {{ op.inc.resolucion }} ({{ op.inc.revisado_por }}){% endif %}</p>
+    {% elif op.abierta %}
+    <form method="POST" action="{{ url_for('admin_incidencia', cita_id=cita.id) }}" class="pg-form" data-form-incidencia>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Qué pasó <select name="tipo">{% for k, v in op.OP.TIPOS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label>Parte <select name="parte">{% for k, v in op.OP.PARTES.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+      <label>Quién avisó <input name="aviso_por" required maxlength="80" placeholder="Cliente por WhatsApp, Ana por el portal…"></label>
+      <label>Motivo <input name="motivo" required maxlength="300"></label>
+      <button class="btn btn-outline">Registrar</button>
+      <p class="pg-note">Libera la hora. No devuelve ni retiene dinero: el destino del anticipo se decide en Operación.</p>
+    </form>
+    {% endif %}
+    {% if op.alternativas %}
+    <p class="pg-note" data-alternativas-relevo>Alternativas de relevo factibles a esta hora: {% for c in op.alternativas %}{{ c.nombre }}{{ ', ' if not loop.last }}{% endfor %}.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+<script>
+  (function () {
+    document.querySelectorAll('select[data-ref]').forEach(function (sel) {
+      var ref = document.getElementById(sel.dataset.ref);
+      function marcar() { ref.required = (sel.value === 'yappy' || sel.value === 'transferencia'); }
+      sel.addEventListener('change', marcar); marcar();
+    });
+    var rp = document.getElementById('r-pago'), rd = document.getElementById('r-disponible-pago');
+    if (rp && rd) rp.addEventListener('change', function () {
+      var o = rp.options[rp.selectedIndex];
+      rd.querySelector('b').textContent = o ? o.dataset.disponible : '';
+    });
+  })();
+</script>
+{% endblock %}

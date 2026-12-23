@@ -1,0 +1,58 @@
+{# Integral · O2 · reprogramación administrativa (mismo id de cita; conserva pagos, cupón, canal e historial) #}
+{% if rp %}
+<section class="pg-sec" aria-labelledby="t-rp" id="reprogramar" style="margin-bottom:18px;">
+  <h2 class="pg-h2" id="t-rp">Fecha y hora</h2>
+  {% if rp.aviso %}<div class="adm-err" role="alert" data-aviso-rp="{{ request.args.get('aviso_rp') }}">{{ rp.aviso }}</div>{% endif %}
+  {% if rp.ok == '1' %}<div class="adm-info" role="status" data-ok-rp>Cita reprogramada. Pagos, cupón, canal e historial se conservan.</div>
+  {% elif rp.ok == 'rechazada' %}<div class="adm-info" role="status">Solicitud rechazada: la cita conserva su horario.</div>{% endif %}
+  <p style="margin:4px 0 10px;">Actual: <b data-franja-actual>{{ cita.fecha }} · {{ cita.hora }}</b></p>
+  {% if rp.solicitud %}
+  <div class="pr-caja" id="solicitud-cambio" data-solicitud="{{ rp.solicitud.id }}" style="margin-bottom:10px;">
+    <h3>Solicitud de cambio ({{ rp.solicitud.origen }}) · sin aplicar</h3>
+    <p class="sg-nota">Pide {{ rp.solicitud.fecha_nueva }} · {{ rp.solicitud.hora_nueva }}. Motivo: {{ rp.solicitud.motivo }}.
+      La cita sigue en su horario hasta que confirmes el cambio.</p>
+    <div class="sg-botones">
+      <a class="btn btn-outline adm-btn" href="{{ url_for('admin_cita', cita_id=cita.id, rp_fecha=rp.solicitud.fecha_nueva, rp_hora=rp.solicitud.hora_nueva, rp_motivo='Solicitud: ' ~ rp.solicitud.motivo, rp_solicitud=rp.solicitud.id) }}#reprogramar">Revisar este cambio</a>
+      <form method="POST" action="{{ url_for('admin_rechazar_solicitud', sol_id=rp.solicitud.id) }}" style="margin:0;">{{ csrf() }}
+        <button class="btn btn-outline adm-btn">Rechazar solicitud</button></form>
+    </div>
+  </div>{% endif %}
+  {% if rp.reprogramable %}
+  <form method="GET" action="{{ url_for('admin_cita', cita_id=cita.id) }}#reprogramar" class="sg-botones" id="rp-elegir">
+    <label class="sg-nota" for="rp-fecha" style="margin:0;">Nueva fecha</label>
+    <input id="rp-fecha" type="date" name="rp_fecha" required value="{{ rp.previa.fecha if rp.previa else '' }}" style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;">
+    <label class="sg-nota" for="rp-hora" style="margin:0;">Hora</label>
+    <input id="rp-hora" type="time" name="rp_hora" required step="1800" value="{{ rp.previa.hora if rp.previa else '' }}" style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;">
+    <input type="text" name="rp_motivo" required maxlength="200" placeholder="Motivo del cambio" aria-label="Motivo del cambio" value="{{ rp.motivo }}" style="background:var(--bg-2);color:var(--text);border:1px solid var(--border);padding:9px;">
+    {% if rp.sol_id %}<input type="hidden" name="rp_solicitud" value="{{ rp.sol_id }}">{% endif %}
+    <button class="btn btn-outline adm-btn">Comparar</button>
+  </form>
+  {% set pv = rp.previa %}
+  {% if pv %}
+  <div class="pr-caja" id="rp-previa" data-problema="{{ pv.problema or '' }}" style="margin-top:10px;">
+    <h3>Antes → después</h3>
+    <p><span class="sg-nota">Antes:</span> {{ cita.fecha }} · {{ cita.hora }} &nbsp;→&nbsp; <span class="sg-nota">Después:</span> <b>{{ pv.fecha }} · {{ pv.hora }}</b></p>
+    {% if pv.problema %}<div class="sg-aviso" role="note" data-rp-problema>{{ rp.MENSAJES.get(pv.problema, pv.problema) }}</div>{% endif %}
+    {% if pv.revision %}<p class="sg-aviso" role="note" data-rp-trayecto>Trayecto sin tiempo comprobado: confírmalo con la persona antes de prometer la hora de llegada.</p>{% endif %}
+    {% if pv.conflictos %}<p class="sg-nota" data-rp-conflictos>Se cruza con: {% for c in pv.conflictos %}<a href="{{ url_for('admin_cita', cita_id=c.id) }}">cita #{{ c.id }} ({{ c.hora }}{% if c.responsable %} · {{ c.responsable }}{% endif %})</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+    {% if pv.alternativas %}<p class="sg-nota" data-rp-alternativas>Horas válidas ese día:
+      {% for h in pv.alternativas %}<a href="{{ url_for('admin_cita', cita_id=cita.id, rp_fecha=pv.fecha, rp_hora=h, rp_motivo=rp.motivo, rp_solicitud=rp.sol_id) }}#reprogramar">{{ h }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    {% elif pv.problema %}<p class="sg-nota">No hay horas libres ese día: prueba otra fecha.</p>{% endif %}
+    {% if not pv.problema %}
+    <form method="POST" action="{{ url_for('admin_reprogramar', cita_id=cita.id) }}" class="sg-botones" style="margin-top:8px;">
+      {{ csrf() }}<input type="hidden" name="vista" value="{{ rp.vista }}">
+      <input type="hidden" name="fecha" value="{{ pv.fecha }}"><input type="hidden" name="hora" value="{{ pv.hora }}">
+      <input type="hidden" name="motivo" value="{{ rp.motivo }}">{% if rp.sol_id %}<input type="hidden" name="solicitud" value="{{ rp.sol_id }}">{% endif %}
+      <p class="sg-nota" style="margin:0;width:100%;">Se conservan anticipo, pagos, cupón, canal, cliente, profesional e historial.
+        {% if piloto and asig and asig.responsable %}{{ asig.responsable.nombre }} tendrá que confirmar los datos nuevos y el cliente dar su conformidad.{% endif %}</p>
+      <button class="btn btn-primary adm-btn" data-confirmar-reprogramacion>Confirmar cambio</button>
+    </form>{% endif %}
+  </div>{% endif %}
+  {% else %}<p class="sg-nota">Esta cita está {{ cita.estado }}: no se puede reprogramar.</p>{% endif %}
+  {% if rp.historial %}
+  <details style="margin-top:10px;"><summary class="sg-nota" style="cursor:pointer;">Historial de cambios ({{ rp.historial|length }})</summary>
+    <ul class="sg-nota" style="margin:6px 0 0 18px;">{% for h in rp.historial %}
+      <li data-rp-historial="{{ h.estado }}">{{ h.registrada_en[:16]|replace('T', ' ') }} · {{ h.estado }} ({{ h.origen }}) · {{ h.fecha_antes }} {{ h.hora_antes }} → {{ h.fecha_nueva }} {{ h.hora_nueva }} · {{ h.motivo }} · {{ h.actor }}</li>{% endfor %}</ul>
+  </details>{% endif %}
+</section>
+{% endif %}

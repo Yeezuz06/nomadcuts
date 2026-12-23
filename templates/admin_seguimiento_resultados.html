@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}¿Regresaron? — Admin NomadCuts{% endblock %}
+
+{% block content %}
+{% include '_seguimiento_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab">
+    <div>
+      <span class="tag">Seguimiento · Resultados del piloto</span>
+      <h1>¿Regresaron?</h1>
+    </div>
+    <a class="btn btn-outline" href="{{ url_for('admin_seguimiento') }}">← Lista</a>
+  </div>
+
+  {% if not disponible %}
+  <div class="sg-aviso" role="note">{{ S.MENSAJES.sin_migracion }}</div>
+  {% else %}
+  <form method="GET" class="sg-botones" style="margin-bottom:18px;" aria-label="Filtrar por fecha de contacto">
+    <label class="sg-nota">Contactos desde <input type="date" name="desde" value="{{ desde or '' }}"></label>
+    <label class="sg-nota">hasta <input type="date" name="hasta" value="{{ hasta or '' }}"></label>
+    <button class="btn btn-outline adm-btn">Filtrar</button>
+  </form>
+  {% if error %}<div class="sg-aviso" role="alert">{{ error }}</div>{% endif %}
+
+  <div class="sg-kpis">
+    <div data-k="contactos"><b>{{ r.contactos }}</b><span>Contactos confirmados</span></div>
+    <div data-k="respuestas"><b>{{ r.respuestas }}</b><span>Respuestas registradas</span></div>
+    <div data-k="reservas"><b>{{ r.reservas }}</b><span>Reservas nuevas</span></div>
+    <div data-k="regresos"><b>{{ r.regresos }}</b><span>Regresos con servicio completado</span></div>
+    <div data-k="observacion"><b>{{ r.en_observacion }}</b><span>En observación (menos de {{ r.ventana }} días)</span></div>
+    <div data-k="tasa">{% if r.tasa is none %}<b>Aún sin datos</b><span>Tasa de regreso a {{ r.ventana }} días</span>
+      {% else %}<b>{{ r.regresos_evaluables }}/{{ r.evaluables }} ({{ '%.0f'|format(r.tasa * 100) }} %)</b>
+      <span>Tasa de regreso a {{ r.ventana }} días (solo ciclos completos)</span>{% endif %}</div>
+  </div>
+  {% if r.vinculos_a_revisar %}
+  <div class="sg-aviso" role="note" data-revisar="{{ r.vinculos_a_revisar }}">{{ r.vinculos_a_revisar }} vínculo(s) manual(es)
+    perdieron validez (la cita cambió de fecha o de teléfono, se creó antes del envío o la visita ya estaba vinculada).
+    No cuentan en los resultados. Revisar vínculo desde la ficha del cliente; el historial se conserva.</div>
+  {% endif %}
+  {% if r.requieren_vinculo %}
+  <div class="sg-aviso" role="note">{{ r.requieren_vinculo }} contacto(s) tienen una cita sin fecha de creación
+    legible: no se atribuyen automáticamente. Vincúlalas a mano desde la ficha del cliente si puedes comprobarlo.</div>
+  {% endif %}
+
+  <p class="sg-nota">Hipótesis del piloto: se observa durante {{ r.ventana }} días después de cada envío confirmado.
+    Solo cuentan citas <strong>creadas después del envío</strong> y con fecha dentro de la ventana; una reserva
+    cancelada o una inasistencia no es un regreso, y una visita se atribuye a un solo contacto. La tasa usa solo
+    ciclos con los {{ r.ventana }} días completos, en numerador y denominador. Esta medida muestra regresos
+    posteriores al contacto; <strong>no demuestra que el mensaje los causara</strong>. Es independiente de la
+    retención general a 45 días de Métricas.</p>
+
+  {% if r.detalle %}
+  <details class="sg-sec sg-mas">
+    <summary>Detalle por contacto ({{ r.detalle|length }})</summary>
+    <table class="sg-tabla">
+      <tr><th>Enviado</th><th class="opc">Fin de ventana</th><th>Estado</th><th>Resultado</th></tr>
+      {% for d in r.detalle %}
+      <tr><td>{{ d.enviado }}</td><td class="opc">{{ d.fin_ventana }}</td>
+        <td>{{ 'Evaluable' if d.evaluable else 'En observación' }}</td>
+        <td>{% set at = {'manual': 'vínculo manual', 'automatica': 'automática'}.get(d.atribucion, '') %}{% if d.regreso %}Regresó (cita #{{ d.cita_id }}, {{ at }}){% elif d.reserva %}Reservó (cita #{{ d.cita_id }}, {{ at }}){% elif d.requiere_vinculo %}Requiere vínculo{% else %}—{% endif %}{% if d.revisar_vinculo %}<br><strong>Revisar vínculo anterior{% if d.vinculo_anterior %} (cita #{{ d.vinculo_anterior }}){% endif %}</strong>: no cuenta{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+  </details>
+  {% endif %}
+  {% endif %}
+</div>
+{% endblock %}

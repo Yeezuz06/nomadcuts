@@ -25,7 +25,7 @@
         <div class="ed-menu-name"><span class="ed-menu-num">{{ '%02d'|format(loop.index) }}</span>{{ nombre }}</div>
         <p class="ed-menu-desc">{{ desc }}</p>
       </div>
-      <div class="ed-menu-price">{{ precio }}<small>{{ unidad }}</small></div>
+      <div class="ed-menu-price">{% if con_niveles and '$%g'|format(P[nombre]) != precio %}<small>desde</small> {% endif %}{{ precio }}<small>{{ unidad }}</small></div>
     </a>
     {% endfor %}
   </div>

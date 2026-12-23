@@ -1,0 +1,26 @@
+{#- UX-03 · quién atiende, en lenguaje del cliente: qué se espera y qué puede hacer. Sin deudas, carga ni motivos. -#}
+{% set e = c.eleccion %}
+<div class="w-eleccion" data-eleccion="{{ e.situacion }}" role="status">
+  <p><span class="w-dim">Quién te atiende:</span>
+  {% if e.situacion == 'esperando' %}<strong>{{ 'Elegiste a' if e.elegido else 'Te sugerimos a' }} {{ e.nombre }}.</strong> Esperamos su respuesta{% if e.vence and not (r5 is defined and r5.enviada and r5.enviada.id == c.id) %} (hasta las {{ e.vence[11:16]|hora_legible }}){% endif %}.
+  {% elif e.situacion == 'respondida' %}<strong>{{ e.nombre }} puede atenderte.</strong> {{ 'NomadCuts confirmará la cita.' if e.elegido else 'Dinos abajo si te parece bien.' }}
+  {% elif e.situacion == 'sin_solicitud' and not e.habia_solicitud %}NomadCuts asignará a la persona adecuada.
+  {% elif e.situacion == 'rechazada_por_cliente' %}Pediste otra persona. Tu solicitud sigue activa.
+  {% else %}<strong>La persona solicitada no podrá atenderte a esa hora.</strong> Tu solicitud sigue activa y nadie la sustituirá sin tu aceptación.{% endif %}</p>
+</div>
+{% if e.puede_elegir and e.habia_solicitud and e.situacion != 'rechazada_por_cliente' %}
+{% if e.protegida_hasta %}<p class="w-nota" data-protegida="{{ e.protegida_hasta }}">Te guardamos una alternativa hasta las <strong>{{ e.protegida_hasta[11:16]|hora_legible }}</strong>.</p>
+{% else %}<p class="w-nota" data-hora-libre>La hora quedó libre. {{ 'Consulta si sigue disponible.' if e.opciones else '' }}</p>{% endif %}
+{% endif %}
+{% if e.puede_elegir and (e.habia_solicitud or e.situacion != 'sin_solicitud') %}
+  {% if e.opciones %}
+  <form method="POST" action="{{ accion_url }}" class="w-form" data-elegir-otra>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="elegir_profesional"><input type="hidden" name="vista" value="{{ e.clave }}">
+    <fieldset><legend>Elige quién te atiende</legend>
+    <p class="w-nota">Misma fecha, hora y precio.</p>
+    {% for o in e.opciones %}<label class="w-eleccion-fila"><input type="radio" name="profesional" value="{{ o.slug }}" required {{ 'checked' if loop.first }}>{% include 'web/_opcion.html' %}</label>{% endfor %}
+    </fieldset>
+    <button class="w-btn w-btn-oro">Pedir a esta persona</button>
+  </form>
+  {% else %}<p class="w-nota" data-sin-opciones>No hay otra persona libre a esa hora. Puedes pedir otro horario aquí abajo o escribirnos.</p>{% endif %}
+{% endif %}

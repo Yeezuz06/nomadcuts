@@ -18,6 +18,7 @@
   {% if error %}<div class="adm-err">{{ error }}</div>{% endif %}
 
   <form method="POST" class="adm-form" id="nc-form" autocomplete="off">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <div class="adm-field">
       <label for="telefono">Teléfono (WhatsApp)</label>
       <input type="tel" id="telefono" name="telefono" required inputmode="tel" placeholder="6000-0000"
@@ -53,7 +54,8 @@
 
     <div class="adm-field">
       <label for="direccion">Dirección</label>
-      <input type="text" id="direccion" name="direccion" value="{{ f.direccion or '' }}" placeholder="Edificio, apto, barrio">
+      <input type="text" id="direccion" name="direccion" value="{{ f.direccion or '' }}" placeholder="Edificio, apto, barrio" aria-describedby="d-dir-cita">
+      <span class="adm-sub" id="d-dir-cita">Solo para esta cita. Se sugiere una anterior únicamente si el cliente lo autorizó; confírmala con él.</span>
     </div>
 
     <div class="row2">
@@ -72,6 +74,16 @@
       </div>
     </div>
 
+    {% if excepciones %}
+    <details class="adm-field" id="excepcion-beneficio" {% if f.excepcion_beneficio %}open{% endif %}>
+      <summary>Excepción al beneficio (solo si la Tarjeta Nómada no es válida y decides aplicarla igualmente)</summary>
+      <label class="adm-check"><input type="checkbox" name="excepcion_beneficio" value="1" {% if f.excepcion_beneficio %}checked{% endif %}>
+        Aplicar el cupón TARJETA como excepción administrativa (queda registrada con el motivo)</label>
+      <label for="excepcion_motivo">Motivo de la excepción</label>
+      <input type="text" id="excepcion_motivo" name="excepcion_motivo" maxlength="300" value="{{ f.excepcion_motivo or '' }}">
+    </details>
+    {% endif %}
+
     <div class="adm-field">
       <label for="referido_por">¿Quién lo refirió? (teléfono, opcional)</label>
       <input type="tel" id="referido_por" name="referido_por" inputmode="tel" value="{{ f.referido_por or '' }}">
@@ -86,6 +98,16 @@
           {% endfor %}
         </select>
       </div>
+      {% if pedir_canal %}
+      <div class="adm-field">
+        <label for="canal_adquisicion">¿Cómo conoció NomadCuts? <span class="adm-sub">(opcional · no cambia si ya se sabía)</span></label>
+        <select id="canal_adquisicion" name="canal_adquisicion">
+          <option value="">Sin respuesta</option>
+          {% for v, n in canales %}<option value="{{ v }}" {% if f.canal_adquisicion == v %}selected{% endif %}>{{ n }}</option>{% endfor %}
+          <option value="desconocido" {% if f.canal_adquisicion == 'desconocido' %}selected{% endif %}>No lo recuerda</option>
+        </select>
+      </div>
+      {% endif %}
       <div class="adm-field">
         <label for="notas">Notas</label>
         <input type="text" id="notas" name="notas" value="{{ f.notas or '' }}" placeholder="Low fade, cuidado con la nuca…">
@@ -115,7 +137,7 @@
     if (c === 'BIENVENIDO' || c === 'AMIGO') return Math.max(0, base - 3);
     if (c === 'OFICINA10') return Math.round(base * 0.9 * 100) / 100;
     if (c === 'CUMPLE' && opt.value.indexOf('Corte y barba') === 0) return 20;
-    if (c === 'TARJETA') return 0;
+    if (c === 'TARJETA') return Math.max(0, base - 5);
     return base;
   }
   function actualizarPrecio() { if (!tocado) precio.value = sugerido(); }
@@ -143,7 +165,7 @@
         if (!$('direccion').value) $('direccion').value = d.direccion || '';
         var txt = '👤 <b>' + (d.nombre || 'Cliente') + '</b> · ' + d.cortes + ' corte' + (d.cortes === 1 ? '' : 's') +
                   ' · ' + d.sellos + '/5 sellos';
-        if (d.proximo_gratis) txt += '<br>🎁 <b>Este corte es GRATIS</b> (Tarjeta Nómada). Elige el cupón TARJETA.';
+        if (d.proximo_gratis) txt += '<br>🎁 <b>Este corte tiene $5 de descuento</b> (Tarjeta Nómada). Elige el cupón TARJETA.';
         if (d.cumple_mes) txt += '<br>🎂 Está de cumpleaños este mes: barba incluida (cupón CUMPLE).';
         info.innerHTML = txt;
         info.className = 'adm-info show';

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Propuestas — Portal NomadCuts{% endblock %}
+{% block content %}
+<div class="po-wrap">
+  {% set titulo = 'Propuestas' %}{% set pestana = 'propuestas' %}
+  {% include '_portal_cabecera.html' %}
+  {% if ok == 'disponible' %}<div class="po-msg" role="status">Respuesta enviada: NomadCuts revisará y confirmará la asignación.</div>{% endif %}
+  {% if ok == 'declinar' %}<div class="po-msg" role="status">Has declinado la propuesta. Gracias por avisar.</div>{% endif %}
+
+  {% for p in propuestas %}
+  <article class="po-card" data-propuesta="{{ p.propuesta_id }}" data-respuesta="{{ p.respuesta }}">
+    {% if p.respuesta == 'por_confirmar' %}<span class="po-estado espera">Aceptaste · pendiente de confirmación de NomadCuts</span>
+    {% elif p.respuesta == 'condiciones_cambiaron' %}<span class="po-estado alerta">La propuesta cambió: confirma de nuevo</span>
+    {% else %}<span class="po-estado">Propuesta pendiente</span>{% endif %}
+    <h2>{{ p.servicio }}</h2>
+    <p class="po-cuando" data-cuando>{{ p.fecha_txt }} · {{ p.hora|hora_legible }} <small class="po-nota">(hora de Panamá)</small></p>
+    <p class="po-donde">{{ p.zona or 'En revisión por NomadCuts' }} · {{ p.duracion }} min</p>
+    {% if p.traslado_min is defined %}<p class="po-nota" data-traslado="{{ p.traslado_min if p.traslado_min is not none else '' }}">{% if p.traslado_min is not none %}Traslado estimado: {{ p.traslado_min }} min desde {{ {'cita_anterior': 'tu cita anterior', 'zona_de_salida': 'tu zona de salida', 'ubicacion_consentida': 'la zona que indicaste'}[p.traslado_origen] }}.{% else %}Traslado por confirmar. <a href="{{ url_for('portal_disponibilidad') }}#salida">Indica desde dónde sales</a>.{% endif %}</p>{% endif %}
+    {% if p.pago_estimado %}
+    <div class="po-pago"><strong data-pago-estimado>{{ 'Por definir con NomadCuts' if p.pago_estimado == 'por_definir' else p.pago_estimado }}</strong>
+      <span>Tu neto estimado · Simulación</span></div>
+    {% endif %}
+    {% if p.vence and p.respuesta != 'por_confirmar' %}<p class="po-plazo" data-vence="{{ p.vence }}">Responde antes de las <strong>{{ p.vence[11:16]|hora_legible }}</strong> · Declinar no tiene penalización.</p>{% endif %}
+    {% if p.entrega_efectivo %}<p class="po-nota" data-entrega-efectivo="{{ p.entrega_efectivo }}">Si cobras tú el efectivo, entregas {{ f(p.entrega_efectivo) }} a NomadCuts antes de recibir nuevas solicitudes.</p>{% endif %}
+    {% if p.detenida %}<div class="po-msg err" role="note" data-detenida>Esta solicitud está detenida por tu saldo pendiente. <a href="{{ url_for('portal_saldo') }}">Ver mi saldo</a></div>{% endif %}
+    {% if not p.zona_ok %}
+      <div class="po-msg" role="note">{{ PO.MENSAJES.zona_por_revisar }}</div>
+    {% elif p.respuesta != 'por_confirmar' and puede_responder and not p.detenida %}
+    <form method="POST" action="{{ url_for('portal_responder', prop_id=p.propuesta_id, accion='disponible') }}" class="po-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="condiciones" value="{{ p.condiciones }}">
+      {% if p.oferta %}<input type="hidden" name="oferta" value="{{ p.oferta }}">{% endif %}
+      <label class="po-chk"><input type="checkbox" name="puede_servicio" value="1" required> Puedo hacer el servicio a esa hora.</label>
+      <label class="po-chk"><input type="checkbox" name="puede_traslado" value="1" required> Puedo llegar a {{ p.zona or "esa zona" }} a tiempo.</label>
+      <button class="btn btn-primary">Puedo atender</button>
+    </form>
+    {% endif %}
+    {% if p.zona_ok and puede_actuar %}
+    <details class="po-mas" {% if p.respuesta == 'sin_respuesta' and not puede_responder %}open{% endif %}><summary>No puedo</summary>
+      <form method="POST" action="{{ url_for('portal_responder', prop_id=p.propuesta_id, accion='declinar') }}" class="po-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <select name="motivo" required aria-label="Motivo"><option value="">Motivo…</option>
+          {% for k, n in PR.MOTIVOS_RECHAZO.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
+        <input type="text" name="detalle" maxlength="200" placeholder="Detalle (obligatorio si es «Otro»)" aria-label="Detalle">
+        <button class="btn btn-outline">Declinar</button>
+      </form>
+    </details>
+    {% endif %}
+    <p class="po-nota">NomadCuts confirmará la asignación. La dirección exacta y el contacto los coordina NomadCuts con el cliente.</p>
+  </article>
+  {% else %}
+  <p class="po-vacio" data-vacio>No tienes propuestas pendientes. Te avisaremos por el canal acordado cuando haya una nueva.</p>
+  {% endfor %}
+</div>
+{% endblock %}

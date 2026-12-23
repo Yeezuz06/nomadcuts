@@ -6,11 +6,11 @@
   var R = {
     saludo: '¡Hola! 👋 Bienvenido a NomadCuts, la barbería que llega a tu puerta en Ciudad de Panamá.\nSoy Nomi, el asistente virtual. ¿En qué te ayudo?',
     precios: 'Nuestra carta:\n• Corte: $20\n• Corte fade: $25\n• Barba: $12\n• Corte y barba: $30\nPrecio fijo, sin cargos sorpresa. ¿Quieres reservar?',
-    zonas: 'Atendemos toda la Ciudad de Panamá: San Francisco, Costa del Este, Punta Pacífica, Paitilla, Bella Vista, El Cangrejo, Obarrio, Albrook, Clayton y más.\nMira el mapa en <a href="/#zona">Zona de servicio</a>.',
+    zonas: 'Trabajamos por sectores de Ciudad de Panamá y los abrimos poco a poco. Dinos el tuyo antes de reservar y te confirmamos si llegamos.\nMira la <a href="/#zona">zona de servicio</a>.',
     agendar: 'Reservar toma menos de 2 minutos:\n1. Eliges servicio\n2. Escoges fecha, hora y dirección\n3. Confirmas con $5 por Yappy\n👉 <a href="/agendar">Reservar ahora</a>',
     pago: 'Confirmas tu cita con un depósito de $5 por Yappy y el resto lo pagas en efectivo o Yappy el día del servicio.',
     horario: 'Horario:\n• Lunes a viernes: 8:00 a 18:00\n• Sábado: 9:00 a 16:00\nPara domingos o eventos especiales escríbenos por WhatsApp.',
-    promos: 'Beneficios activos:\n• Primera cita: cupón BIENVENIDO = $3 de descuento\n• Tarjeta Nómada: tu 6º corte gratis\n• Refiere a un amigo: $3 para ti y $3 para él\n👉 <a href="/promociones">Ver todos los beneficios</a>',
+    promos: 'Beneficios activos:\n• Primera cita: cupón BIENVENIDO = $3 de descuento\n• Tarjeta Nómada: $5 de descuento en tu 6º corte\n• Refiere a un amigo: $3 para ti y $3 para él\n👉 <a href="/promociones">Ver todos los beneficios</a>',
     duracion: 'Un corte toma de 30 a 45 minutos. Corte con barba, alrededor de 1 hora.',
     necesito: 'Solo un espacio con buena luz (baño, sala o balcón). Nosotros llevamos máquinas, tijeras, capa y todo el equipo.',
     humano: 'Claro, te paso con el barbero 💈\n👉 <a href="' + WA + '" target="_blank" rel="noopener">Abrir WhatsApp</a>',

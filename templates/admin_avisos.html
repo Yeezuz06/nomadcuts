@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Bandeja de avisos — Admin NomadCuts{% endblock %}
+{% block content %}
+{% include '_profesionales_estilos.html' %}
+<div class="container adm-wrap">
+  <div class="sg-cab"><div><span class="tag">Simulado</span><h1>Bandeja de avisos</h1>
+    <p class="sg-nota">Qué se habría enviado, a quién y por qué canal. <b>Nada sale de este equipo.</b> Un aviso por evento,
+      destinatario y canal; un cambio invalida los recordatorios pendientes. La vista previa no muestra direcciones, teléfonos ni importes.</p></div>
+    <a class="btn btn-outline" href="{{ url_for('admin') }}">← Panel</a></div>
+  {% if not disponible %}<div class="sg-aviso" role="note">Requiere la migración 0016.</div>{% else %}
+  {% if ok %}<div class="sg-aviso ok" role="status">Pendientes marcados como entregados (simulado).</div>{% endif %}
+  {% if automatica %}{% if nuevos is not none %}<div class="sg-aviso ok" role="status">Revisión hecha: {{ nuevos }} novedad{{ '' if nuevos == 1 else 'es' }}.</div>{% endif %}
+  <form method="POST" style="margin:10px 0;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-primary" name="accion" value="ciclo">Revisar ahora</button></form>{% endif %}
+  <form method="POST" style="margin:10px 0;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-outline">Simular entrega de pendientes</button></form>
+  <div style="overflow-x:auto;"><table class="sg-tabla"><thead><tr><th>#</th><th>Evento</th><th>Cita</th><th>Destinatario</th><th>Canal</th><th>Vista previa</th><th>Estado</th></tr></thead><tbody>
+  {% for a in filas %}<tr data-aviso="{{ a.evento }}" data-estado="{{ a.estado }}"><td>{{ a.id }}</td><td>{{ a.evento }}</td><td>{% if a.cita_id %}<a href="{{ url_for('admin_cita', cita_id=a.cita_id) }}">#{{ a.cita_id }}</a>{% endif %}</td>
+    <td>{{ a.destinatario }}</td><td>{{ a.canal }}</td><td>{{ a.vista_previa }}</td><td>{{ a.estado }}</td></tr>
+  {% else %}<tr><td colspan="7" class="sg-nota">Sin avisos todavía.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% endif %}
+</div>
+{% endblock %}

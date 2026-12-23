@@ -1,0 +1,98 @@
+{% extends "web/base_web.html" %}
+{% set privada = true %}
+{% block title %}Solicitar cita — NomadCuts{% endblock %}
+{% macro err(k) %}{% if errores.get(k) %}<span class="w-error" id="e-{{ k }}" role="alert">{{ errores[k] }}</span>{% endif %}{% endmacro %}
+{% block content %}
+<section class="w-sec w-reserva-sec">
+  {% set volver = '/disponibilidad?fecha=' ~ sel.fecha ~ '&servicio=' ~ (sel.servicio|urlencode) ~ ('&sector=' ~ sel.sector if sel.sector else '&zona_id=' ~ sel.zona_id) ~ ('&profesional=' ~ sel.profesional if sel.profesional else '') %}
+  <p class="w-migas"><a href="{{ volver }}" data-volver-horario>← Elegir otro horario</a></p>
+  {% with paso = 3 %}{% include 'web/_pasos.html' %}{% endwith %}
+  <h1>Solicitar cita</h1>
+  {% if errores.franja %}<p class="w-alerta" role="alert">{{ errores.franja }} <a href="{{ volver }}">Ver otros horarios</a></p>{% endif %}
+  {% if errores.cambio %}<p class="w-alerta" role="alert" data-condiciones-cambiaron>{{ errores.cambio }}</p>{% endif %}
+  {% if errores.estilo %}<p class="w-alerta" role="alert">{{ errores.estilo }}</p>{% endif %}
+  {% if errores.sector %}<p class="w-alerta" role="alert" data-sector-cerrado>{{ errores.sector }} Tus datos siguen aquí.</p>{% endif %}
+  {% set cb = est.cobro %}
+  {% set total = est.cupon.total if est.cupon and est.cupon.ok else est.total %}
+  <div class="w-reserva">
+  {#- UX-02: UNA propuesta (la misma del formulario): zona, total, hoy, al terminar y siguiente paso, juntos y antes de
+      la dirección. En escritorio va al lado del formulario. -#}
+  <aside class="w-tarjeta w-reserva-resumen" aria-labelledby="t-resumen">
+    <h2 id="t-resumen">Resumen</h2>
+    <dl class="w-dl">
+      <dt>Servicio</dt><dd>{{ sel.servicio.split(' — ')[0] }} · {{ duracion[sel.servicio] }} min aprox.</dd>
+      <dt>Fecha y hora</dt><dd>{{ sel.fecha|fecha_legible }} · <span class="nc-hora">{{ sel.hora|hora_legible }}</span></dd>
+      <dt>{{ 'Lugar' if sel.sector_txt else 'Zona' }}</dt><dd>{{ sel.sector_txt if sel.sector_txt else zona_sel.nombre if zona_sel else 'Por confirmar' }}</dd>
+      <dt>Profesional</dt><dd data-estado-profesional>{% if piloto_ux03 and perfil %}{{ perfil.nombre }} recibirá tu solicitud; NomadCuts confirma la cita{% elif piloto_ux03 %}Primera opción disponible: te diremos quién es y tú decides{% elif perfil %}Solicitado: {{ perfil.nombre }} (NomadCuts confirmará su disponibilidad){% else %}Primera opción disponible{% endif %}</dd>
+    </dl>
+    <table class="w-desglose" aria-label="Desglose de precio">
+      <tr><th scope="row">Servicio{% if est.nivel %} · {{ est.nivel }}{% endif %}</th><td>{{ est.f(est.servicio) }}</td></tr>
+      {% if est.recargo %}<tr><th scope="row">Traslado (zona)</th><td>{{ est.f(est.recargo) }}</td></tr>{% endif %}
+      {% if est.cupon and est.cupon.ok %}
+      <tr data-cupon="ok"><th scope="row">Cupón {{ est.cupon.codigo }}</th><td>−{{ est.f(est.total - est.cupon.total) }}</td></tr>
+      {% elif est.cupon %}
+      <tr data-cupon="no"><th scope="row">Cupón {{ est.cupon.codigo }}</th><td>No aplica: {{ est.cupon.motivo }}</td></tr>
+      {% endif %}
+      <tr class="w-total"><th scope="row">{{ 'Total final' if est.cupon and est.cupon.ok else 'Total' }}</th><td data-total>{{ est.f(total) }}</td></tr>
+    </table>
+    {% if cb %}
+    <div class="w-cobro" data-modo-pago="{{ cb.modo }}">
+      <div class="w-cobro-fila"><span>Al reservar</span><strong class="w-cobro-hoy" data-anticipo="{{ cb.al_reservar }}">{{ '$0' if not cb.al_reservar else est.f(cb.al_reservar) }}</strong></div>
+      <div class="w-cobro-fila"><span>Al terminar</span><strong data-al-terminar="{{ cb.al_terminar }}">{{ est.f(cb.al_terminar) }}</strong></div>
+      <p class="w-nota" data-siguiente>{% if cb.modo == 'cubierto' %}Servicio cubierto: no tienes que pagar. NomadCuts confirmará el horario y quién te atiende.{% elif cb.modo == 'sin_anticipo' %}NomadCuts confirmará el horario y quién te atiende.{% else %}Después de enviar verás cómo pagar el anticipo. NomadCuts confirma el horario cuando lo verifique.{% endif %}</p>
+    </div>
+    {% endif %}
+  </aside>
+
+  <form method="POST" class="w-tarjeta w-form w-reserva-form" novalidate>
+    {# Enter envía la solicitud. Revisar precio sigue siendo una acción secundaria explícita. #}
+    <button type="submit" hidden tabindex="-1" {{ 'disabled' if not cb or errores.sector }} aria-label="Enviar"></button>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {% for k in ('fecha', 'hora', 'servicio', 'zona_id', 'profesional') + (('sector',) if sel.sector else ()) %}<input type="hidden" name="{{ k }}" value="{{ sel[k] or '' }}">{% endfor %}
+    <input type="hidden" name="total_aceptado" value="{{ total }}">
+    <input type="hidden" name="anticipo_aceptado" value="{{ cb.al_reservar if cb else '' }}">
+    <input type="hidden" name="propuesta" value="{{ est.propuesta }}">
+    <input type="hidden" name="intento" value="{{ est.intento }}">
+    {% if rep %}<input type="hidden" name="rep" value="{{ rep }}">{% endif %}
+    {% if errores.sector %}{% include 'web/_sector.html' %}<button class="w-btn w-btn-oro" name="revisar" value="1" formnovalidate>Revisar con este sector</button>{% endif %}
+    <fieldset>
+      <legend>1 · Condiciones del domicilio</legend>
+      <label class="w-casilla"><input type="checkbox" name="condiciones" value="1" {{ 'checked' if form.get('condiciones') }} aria-describedby="e-condiciones">
+        <span>Hay una silla, un espacio con buena luz y un tomacorriente, y el barbero podrá entrar.</span></label>
+      {{ err('condiciones') }}
+    </fieldset>
+    <fieldset>
+      <legend>2 · Tus datos</legend>
+      <label for="r-nombre">Nombre</label>
+      <input id="r-nombre" name="nombre" autocomplete="name" value="{{ form.get('nombre', '') }}" aria-describedby="e-nombre" required>
+      {{ err('nombre') }}
+      <label for="r-tel">WhatsApp</label>
+      <input id="r-tel" name="telefono" type="tel" autocomplete="tel" inputmode="tel" value="{{ form.get('telefono', '') }}" aria-describedby="e-telefono" required>
+      {{ err('telefono') }}
+      <label for="r-dir">Dirección</label>
+      <textarea id="r-dir" name="direccion" rows="2" autocomplete="street-address" aria-describedby="e-direccion d-dir" required>{{ form.get('direccion', '') }}</textarea>
+      <input type="hidden" name="direccion_ref" value="{{ dir_ref }}">
+      {% if otro_sector %}<span class="w-nota" role="status" data-otro-sector>Cambiaste de sector y quitamos la dirección anterior. {{ 'Esta es la que guardaste para ' ~ sel.sector_txt ~ '; confírmala.' if form.get('direccion') else 'Escribe la de ' ~ (sel.sector_txt or 'tu sector') ~ '.' }}</span>{% endif %}
+      <span class="w-nota" id="d-dir">NomadCuts la usa para atender esta cita y queda en su registro. Coordinaremos contigo la ubicación exacta.</span>
+      {{ err('direccion') }}
+      {% if cta %}{% include 'web/_extras_cuenta.html' %}{% endif %}
+      <details class="nc-opcionales" {{ 'open' if form.get('email') or form.get('cupon') or form.get('notas') or est.cupon }}>
+      <summary>Cupón, correo o notas <span>Opcional</span></summary>
+      <label for="r-email">Correo (opcional)</label>
+      <input id="r-email" name="email" type="email" autocomplete="email" value="{{ form.get('email', '') }}">
+      <label for="r-cupon">Cupón (opcional)</label>
+      <div class="w-cupon">
+        <input id="r-cupon" name="cupon" value="{{ form.get('cupon', '') }}" autocomplete="off" aria-describedby="d-cupon">
+        <button class="w-btn" type="submit" name="revisar" value="1" formnovalidate data-revisar>Revisar precio</button>
+      </div>
+      <span class="w-nota" id="d-cupon">Pulsa «Revisar precio» para ver el total con tu cupón.</span>
+      <label for="r-notas">Notas para tu barbero (opcional)</label>
+      <textarea id="r-notas" name="notas" rows="2">{{ form.get('notas', '') }}</textarea>
+      </details>
+    </fieldset>
+    <button class="w-btn w-btn-oro w-btn-full" type="submit" {{ 'disabled' if not cb or errores.sector }}>{{ 'Solicitar cita sin anticipo' if cb and not cb.al_reservar else 'Solicitar cita' }}</button>
+    <p class="w-nota">No necesitas cuenta. Recibirás un enlace privado para ver y gestionar esta cita.</p>
+  </form>
+  </div>
+</section>
+{% endblock %}

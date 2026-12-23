@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Mi saldo — Portal NomadCuts{% endblock %}
+{% block content %}
+<div class="po-wrap">
+  {% set titulo = 'Mi saldo' %}{% set pestana = 'saldo' %}
+  {% include '_portal_cabecera.html' %}
+  {% if ok == 'abono' %}<div class="po-msg" role="status">Abono registrado. Queda en revisión hasta que NomadCuts lo verifique.</div>{% endif %}
+  {% if ok == 'revision' %}<div class="po-msg" role="status">Revisión solicitada. Mientras se revisa, esa cita no cuenta para la pausa.</div>{% endif %}
+  {% if error %}<div class="po-msg err" role="alert" data-error>{{ error }}</div>{% endif %}
+
+  <section class="po-card" data-saldo="{{ s.pendiente }}">
+    {% if s.pendiente %}
+    <div class="po-pago"><strong>Te quedan {{ f(s.pendiente) }} por entregar</strong>
+      <span>Las solicitudes nuevas están en pausa desde el {{ s.pausa_desde[:10]|fecha_legible if s.pausa_desde else 'cierre' }}. Tu agenda confirmada, tus cierres, el relevo y el soporte siguen igual.</span></div>
+    {% else %}<div class="po-pago"><strong>Estás al día</strong><span>No tienes nada por entregar.</span></div>{% endif %}
+    {% if s.en_disputa %}<p class="po-msg" role="note" data-en-disputa>Hay un importe en revisión. No es una deuda vencida; mientras se decide, NomadCuts revisa a mano tus solicitudes nuevas.</p>{% endif %}
+    {% if s.por_verificar %}<p class="po-nota" data-por-verificar="{{ s.por_verificar }}">{{ f(s.por_verificar) }} en revisión. La verificación la hace una persona; no es automática.</p>{% endif %}
+    {% if s.a_favor %}<p class="po-nota" data-a-favor="{{ s.a_favor }}">NomadCuts te debe {{ f(s.a_favor) }}. Va por separado: no se descuenta de lo que entregas.</p>{% endif %}
+    {% if s.puede_abonar and puede_actuar %}
+    <details class="po-mas" {{ 'open' if error }}><summary>Registrar abono</summary>
+    <form method="POST" class="po-form" data-abono>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="abono"><input type="hidden" name="clave" value="{{ form.get('clave') or clave }}">
+      <label>Importe (USD) <input type="text" name="importe" inputmode="decimal" required value="{{ form.get('importe') or '%.2f'|format(s.puede_abonar / 100) }}"></label>
+      <label>Cómo lo entregaste <select name="metodo" required>{% for k, n in METODOS_ABONO.items() %}<option value="{{ k }}" {{ 'selected' if form.get('metodo') == k }}>{{ n }}</option>{% endfor %}</select></label>
+      <label>Referencia del comprobante (Yappy o transferencia) <input type="text" name="referencia" maxlength="60" autocomplete="off" value="{{ form.get('referencia', '') }}"></label>
+      <button class="btn btn-primary">Registrar abono</button>
+      <p class="po-nota">Esto solo avisa de que lo entregaste: aquí no se mueve dinero.</p>
+    </form></details>{% endif %}
+  </section>
+
+  {% if s.abiertas %}<h2>Citas con saldo</h2>{% endif %}
+  {% for o in s.abiertas %}
+  <article class="po-card" data-obligacion="{{ o.id }}" data-estado="{{ o.estado }}">
+    <h2>{{ o.servicio }}</h2>
+    <p class="po-donde">{{ o.fecha|fecha_legible }} · {{ o.hora|hora_legible }}</p>
+    <dl class="po-dl"><dt>Por entregar</dt><dd>{{ f(o.importe_centavos) }}</dd>
+      {% if o.abonado_centavos %}<dt>Ya verificado</dt><dd>{{ f(o.abonado_centavos) }}</dd>{% endif %}<dt>Falta</dt><dd><strong>{{ f(o.falta) }}</strong></dd></dl>
+    {% if o.estado == 'en_revision' %}<span class="po-estado espera">En revisión · no cuenta para la pausa</span>
+    {% elif o.puede_revisar and puede_actuar %}
+    <details class="po-mas"><summary>Solicitar revisión</summary><form method="POST" class="po-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="revision"><input type="hidden" name="obligacion" value="{{ o.id }}">
+      <label>¿Qué no coincide? <input type="text" name="motivo" maxlength="300" required></label>
+      <button class="btn btn-outline">Solicitar revisión</button></form></details>{% endif %}
+  </article>
+  {% endfor %}
+  {% if s.abonos %}<h2>Abonos</h2>
+  {% for a in s.abonos %}<p class="po-card" data-abono-id="{{ a.id }}" data-estado="{{ a.estado }}">{{ f(a.importe_centavos) }} · {{ METODOS_ABONO[a.metodo] }}{% if a.referencia %} · {{ a.referencia }}{% endif %}<br>
+    <span class="po-nota">{% if a.estado == 'en_revision' %}En revisión · registrado {{ a.registrado_en[:10]|fecha_legible }}, {{ a.registrado_en[11:16]|hora_legible }} · revisión prevista {{ a.revision[:10]|fecha_legible }}, {{ a.revision[11:16]|hora_legible }}{% elif a.estado == 'verificado' %}Verificado{% elif a.estado == 'rechazado' %}No verificado: {{ a.motivo }}{% else %}Anulado: {{ a.motivo }}{% endif %}</span></p>{% endfor %}{% endif %}
+  {% if s.cerradas %}<details class="po-mas"><summary>Citas ya saldadas ({{ s.cerradas|length }})</summary><ul>{% for o in s.cerradas %}<li>{{ o.fecha|fecha_legible }} · {{ o.servicio }} · {{ f(o.importe_centavos) }} · {{ 'Saldada' if o.estado == 'saldada' else 'Anulada' }}</li>{% endfor %}</ul></details>{% endif %}
+</div>
+{% endblock %}

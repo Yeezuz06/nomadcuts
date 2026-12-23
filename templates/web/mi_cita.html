@@ -1,0 +1,14 @@
+{% extends "web/base_web.html" %}
+{% set privada = true %}
+{% block title %}Tu cita — NomadCuts{% endblock %}
+{% block content %}
+<section class="w-sec w-estrecho">
+  {% if nuevo and c.abierta %}<div class="w-exito" role="status"><strong>¡Solicitud recibida!</strong> Guarda este enlace privado para consultar tu cita.</div>{% endif %}
+  {% if ok %}<p class="w-exito" role="status">Listo, registramos tu respuesta.</p>{% endif %}
+  {% if aviso %}<p class="w-alerta" role="alert">{{ aviso }}{% if cambios %} <span data-cambios>Cambió: {{ cambios|join(', ') }}.</span>{% endif %}</p>{% endif %}
+  <h1>Tu cita</h1>
+  {% include 'web/_cita_cliente.html' %}
+  <p class="w-nota">Este enlace solo muestra esta cita. Para ver todas tus citas, <a href="/cuenta">crea tu cuenta o entra</a>.</p>
+  <p><a class="w-btn w-btn-borde" href="https://wa.me/{{ ayuda }}" rel="noopener" target="_blank">Necesito ayuda</a></p>
+</section>
+{% endblock %}

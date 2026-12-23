@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>{% if accion == 'ok' %}Confirmar{% else %}Rechazar{% endif %} cita — NomadCuts</title>
+  <style>
+    body{margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#0A0A0A;
+         font-family:system-ui,sans-serif;color:#fff;text-align:center;padding:24px}
+    .card{background:#111;border:1px solid #2a2a2a;border-radius:16px;padding:40px 32px;max-width:380px;width:100%}
+    .icon{font-size:44px;margin-bottom:14px}
+    h2{margin:0 0 10px;font-size:22px}
+    p{margin:0 0 6px;color:#999;font-size:14px}
+    .ok{color:#E2B55A} .no{color:#ff6b6b}
+    .det{margin:18px 0 24px;padding:14px;border:1px solid #2a2a2a;border-radius:10px;color:#ddd;font-size:14px}
+    button{width:100%;padding:14px;border:0;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer}
+    .b-ok{background:#E2B55A;color:#0A0A0A} .b-no{background:#ff6b6b;color:#0A0A0A}
+    a{color:#999;font-size:13px}
+  </style>
+</head>
+<body>
+<div class="card">
+{% if fase == 'invalido' %}
+  <div class="icon">⚠️</div><h2 class="no">Enlace inválido</h2>
+  <p>El enlace no es válido o fue modificado.</p>
+{% elif fase == 'no_existe' %}
+  <div class="icon">❌</div><h2>Cita no encontrada</h2>
+{% elif fase == 'preguntar' %}
+  <div class="icon">{% if accion == 'ok' %}✅{% else %}❌{% endif %}</div>
+  <h2 class="{{ 'ok' if accion == 'ok' else 'no' }}">{% if accion == 'ok' %}¿Confirmar{% else %}¿Rechazar{% endif %} la cita #{{ cita.id }}?</h2>
+  <div class="det">{{ (cita.servicio or '').split('—')[0].strip() }} · {{ cita.fecha }} · {{ cita.hora }}</div>
+  <form method="POST">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="{{ 'b-ok' if accion == 'ok' else 'b-no' }}">
+      {% if accion == 'ok' %}Sí, confirmar{% else %}Sí, rechazar{% endif %}
+    </button>
+  </form>
+  <p style="margin-top:16px;"><a href="/admin">Abrir el panel</a></p>
+{% elif fase == 'hecho' %}
+  <div class="icon">{% if accion == 'ok' %}✅{% else %}❌{% endif %}</div>
+  <h2 class="{{ 'ok' if accion == 'ok' else 'no' }}">Cita #{{ cita.id }} {% if accion == 'ok' %}confirmada{% else %}rechazada{% endif %}</h2>
+  {% if notificacion == 'enviada' %}
+  <p>{% if accion == 'ok' %}Se envió la confirmación al cliente.{% else %}Se notificó al cliente.{% endif %}</p>
+  {% elif notificacion == 'fallida' %}
+  <p class="no">La cita se actualizó, pero el aviso al cliente no se pudo enviar. Contáctalo directamente.</p>
+  {% else %}
+  <p>No se envió ningún aviso al cliente (no tiene correo o este cambio no lo requiere).</p>
+  {% endif %}
+{% else %}
+  <div class="icon">ℹ️</div><h2>Cita #{{ cita.id }} {{ texto_estado }}</h2>
+  <p>No se hizo ningún cambio.</p>
+{% endif %}
+</div>
+</body>
+</html>

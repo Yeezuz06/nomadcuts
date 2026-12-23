@@ -1,0 +1,14 @@
+{#- UX-05 · frecuencia y permiso: dos decisiones distintas, ninguna marcada de antemano. -#}
+{% set p = r5.retorno %}
+<form method="POST" action="/cuenta/retorno" class="w-form" data-form-retorno>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="cuenta" value="{{ cuenta.id }}"><input type="hidden" name="version" value="{{ p.version if p else 0 }}">
+  <fieldset><legend>¿Cada cuánto te gustaría repetir?</legend>
+    <div class="w-opciones">{% for d in r5.frecuencias %}<label><input type="radio" name="dias" value="{{ d }}" {{ 'checked' if p and p.dias == d }}><span>{{ d }} días</span></label>{% endfor %}
+      <label><input type="radio" name="dias" value="" {{ 'checked' if p and not p.dias }}><span>Prefiero decidir después</span></label></div>
+  </fieldset>
+  <label class="w-casilla"><input type="checkbox" name="aviso" value="1" {{ 'checked' if p and p.aviso }}><span>Quiero que NomadCuts me recuerde cuándo me toca volver.</span></label>
+  <p class="w-nota" data-vista-previa>Vista previa · No se enviará ningún mensaje.</p>
+  {% if p and p.dias %}<label for="rt-pos">No recordarme hasta (opcional)</label><input id="rt-pos" type="date" name="pospuesto" min="{{ hoy }}" value="{{ p.pospuesto_hasta or '' }}">{% endif %}
+  <div class="w-fila"><button class="w-btn w-btn-oro">Guardar</button>{% if not p %}<button class="w-btn w-btn-borde" name="accion" value="ahora_no">Ahora no</button>{% endif %}
+  {% if p and p.aviso %}<button class="w-enlace" name="accion" value="retirar">Retirar el permiso</button>{% endif %}</div>
+</form>

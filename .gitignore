@@ -6,3 +6,22 @@ __pycache__/
 .vscode/
 .claude/
 run.sh
+
+# ── Entregables y material local (no van al repositorio público) ──
+entrega/
+marketing/
+
+# ── Variables de entorno y datos locales ──
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.dump
+*.sql.gz
+
+# ── Pruebas ──
+.pytest_cache/
+.coverage
+htmlcov/

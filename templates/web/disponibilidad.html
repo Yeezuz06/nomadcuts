@@ -1,0 +1,70 @@
+{% extends "web/base_web.html" %}
+{% from "web/_wa.html" import enlace %}
+{% set privada = true %}
+{% block title %}Disponibilidad — NomadCuts{% endblock %}
+{% block content %}
+<section class="w-sec">
+  <p class="w-migas"><a href="/#disponibilidad">← Cambiar búsqueda</a></p>
+  {% if not falta_sector %}{% with paso = 2 %}{% include 'web/_pasos.html' %}{% endwith %}{% endif %}
+  <h1>{{ 'Elige quién te atiende' if el else 'Horarios disponibles' }}</h1>
+  {% set q3 = {'servicio': servicio_v, 'sector': (sector_sel.id if sector_sel else 'otro' if sin_sector else '') if piloto_ux03 else '', 'zona_id': '' if sector_sel or sin_sector else (zona_id or ''), 'profesional': perfil.slug if perfil else ''}|urlencode ~ ('&rep=' ~ rep if rep else '') %}
+  {% set pedido = enlace(ayuda, [' ' ~ servicio_v.split(' — ')[0]|lower, (' en ' ~ sector_sel.nombre) if sector_sel else '', (' para el ' ~ r.fecha|fecha_legible) if r.fecha and not falta_sector else '', (' a las ' ~ hora|hora_legible) if hora else '']) %}
+  {% if el %}{% include 'web/_sugerencia.html' %}{% else %}
+  {% set plegar = piloto_ux03 and not falta_sector %}
+  {% if plegar %}<details class="w-cambiar"><summary><span>{{ servicio_v.split(' — ')[0] }} en {{ sector_sel.etiqueta }}</span> <b>Cambiar</b></summary>{% endif %}
+  <form class="w-tarjeta w-filtros" method="GET" action="/disponibilidad" aria-label="Filtros">
+    {% if rep %}<input type="hidden" name="rep" value="{{ rep }}">{% endif %}
+    {% if piloto_ux03 and sectores %}{% include 'web/_sector.html' %}{% elif zonas %}<label>Zona <select name="zona_id"><option value="">No estoy seguro</option>{% for z in zonas %}<option value="{{ z.id }}" {{ 'selected' if zona_id and z.id|string == zona_id|string }}>{{ z.nombre }}</option>{% endfor %}</select></label>{% endif %}
+    {% include 'web/_que_y_cuando.html' %}
+    {% if multiple and equipo %}<label>Profesional <select name="profesional"><option value="">Primera opción disponible</option>{% for p in equipo %}<option value="{{ p.slug }}" {{ 'selected' if perfil and perfil.slug == p.slug }}>{{ p.nombre }}</option>{% endfor %}</select></label>{% endif %}
+    <button class="w-btn w-btn-oro" type="submit">Ver horarios</button>
+  </form>
+  {% if plegar %}</details>
+  <nav class="w-dias" aria-label="Elige el día">{% for d in dias %}<a href="/disponibilidad?fecha={{ d }}&{{ q3 }}" {{ 'aria-current=date' if d == r.fecha }}>{{ 'Hoy' if loop.first else 'Mañana' if loop.index == 2 else (d|fecha_legible).split(' ')[0]|replace(',', '')|capitalize }}<b>{{ d[8:]|int }}</b></a>{% endfor %}</nav>{% endif %}
+
+  {% if falta_sector %}
+  {% if consulta %}<p class="w-ok" role="status" data-consulta-ok>Gracias. Sumamos tu interés para decidir el próximo sector. No es una reserva.</p>{% endif %}
+  {% if sin_cobertura %}
+  <div class="w-tarjeta" data-sector-por-confirmar data-cobertura="{{ sin_cobertura }}">
+    <h2>{{ 'Aún no atendemos en ' ~ sector_pedido.etiqueta if sector_pedido else 'Todavía no tenemos tu sector' }}</h2>
+    <p>No podemos ofrecerte hora, persona ni precio final hasta confirmar que llegamos.</p>
+    {% if not consulta %}<form method="POST" action="/cobertura/consulta"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="sector" value="{{ sector_pedido.id if sector_pedido else 'otro' }}"><input type="hidden" name="servicio" value="{{ servicio_v }}">
+      <button class="w-btn w-btn-oro">Me interesa este sector</button></form>
+    <p class="w-nota">Solo contamos el interés, sin tus datos. Si quieres respuesta, <a href="{{ pedido }}" rel="noopener" target="_blank">escríbenos por WhatsApp</a>.</p>{% endif %}
+  </div>
+  {% else %}<p class="w-nota" data-elige-sector>Elige tu sector para ver horarios reales.</p>{% endif %}
+  {% else %}
+  <p class="w-nota" aria-live="polite">{{ servicio_v.split(' — ')[0] }} · {{ r.fecha|fecha_legible }}{% if sector_sel %} · {{ sector_sel.etiqueta }}{% elif zona_txt %} · {{ zona_txt }}{% endif %} · {% if perfil %}con {{ perfil.nombre }}{% else %}primera opción disponible{% endif %}</p>
+  {% if r.horas %}
+  {% for tramo, desde, hasta in (('Mañana', '00:00', '12:00'), ('Tarde', '12:00', '18:00'), ('Noche', '18:00', '24:00')) %}{% set hs = [] %}{% for h in r.horas if desde <= h < hasta %}{% if hs.append(h) %}{% endif %}{% endfor %}
+  {% if hs %}<h2 class="w-tramo">{{ tramo }}</h2>
+  <ul class="w-horas" aria-label="Horarios · {{ tramo|lower }}">
+    {% for h in hs %}
+    <li><a class="w-hora" href="{% if piloto_ux03 %}/disponibilidad?fecha={{ r.fecha }}&hora={{ h }}&{{ q3 }}{% else %}/reservar?fecha={{ r.fecha }}&hora={{ h }}&servicio={{ servicio_v|urlencode }}&zona_id={{ zona_id or '' }}&profesional={{ perfil.slug if perfil else '' }}{% endif %}">{{ h|hora_legible }}</a></li>
+    {% endfor %}
+  </ul>{% endif %}{% endfor %}
+  <p class="w-nota">¿Prefieres el chat? <a href="{{ pedido }}" rel="noopener" target="_blank" data-wa-pedido>Envíanos este pedido por WhatsApp</a>, ya va escrito.</p>
+  {% else %}
+  <div class="w-vacio" data-sin-oferta>
+    <p><strong>No quedan horarios para ese día.</strong></p>
+    {% if r.alternativas %}
+    {% set a0 = r.alternativas[0] %}{% set q = ('&' ~ q3) if piloto_ux03 else '&servicio=' ~ (servicio_v|urlencode) ~ '&zona_id=' ~ (zona_id or '') ~ '&profesional=' ~ (perfil.slug if perfil else '') %}
+    <p>Próximos días con disponibilidad:</p>
+    <div class="w-alt-primera" data-primera-alternativa>
+      <p class="w-eti">Lo más cercano</p>
+      <p><strong>{{ a0.fecha|fecha_legible }} · {{ a0.horas[0]|hora_legible }}</strong></p>
+      <a class="w-btn w-btn-oro" href="/{{ 'disponibilidad' if piloto_ux03 else 'reservar' }}?fecha={{ a0.fecha }}&hora={{ a0.horas[0] }}{{ q }}">Elegir este horario</a>
+      <a class="w-btn w-btn-borde" href="/disponibilidad?fecha={{ a0.fecha }}{{ q }}">Ver ese día</a>
+    </div>
+    {% if r.alternativas|length > 1 %}<p>Otros días:</p>
+    <ul class="w-alternativas">
+      {% for a in r.alternativas[1:] %}<li><a href="/disponibilidad?fecha={{ a.fecha }}{{ q }}">{{ a.fecha|fecha_legible }}</a> · {{ a.horas|map('hora_legible')|join(', ') }}</li>{% endfor %}
+    </ul>{% endif %}
+    {% endif %}
+    <p>¿Necesitas otro horario? <a href="{{ pedido }}" rel="noopener" target="_blank">Escríbenos por WhatsApp</a> y buscamos una opción.</p>
+  </div>
+  {% endif %}
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}
