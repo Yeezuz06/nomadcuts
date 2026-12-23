@@ -1,0 +1,16 @@
+{#- Hero de portada: video en bucle con los 4 cortes y el logo al final (fondo claro). Lo comparten la portada
+    clásica y la web nueva; cada una define antes `hero_reservar` con el destino del botón. -#}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/hero-video.css') }}?v=6">
+<section class="nx-hero hv" id="hero" aria-labelledby="hero-title">
+  <h1 id="hero-title" class="sr-only">NomadCuts — barbería a domicilio en Panamá</h1>
+  <picture class="hv-poster" aria-hidden="true">
+    <source media="(max-aspect-ratio: 4/5)" srcset="{{ url_for('static', filename='video/nomadcuts-hero-movil-poster.jpg') }}">
+    <img src="{{ url_for('static', filename='video/nomadcuts-hero-poster.jpg') }}" alt="" width="1920" height="1080" fetchpriority="high">
+  </picture>
+  <video class="hv-video" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"
+         data-ancho="{{ url_for('static', filename='video/nomadcuts-hero.mp4') }}"
+         data-alto="{{ url_for('static', filename='video/nomadcuts-hero-movil.mp4') }}"></video>
+  <a href="{{ hero_reservar }}" class="hv-cta">Reservar a domicilio <span aria-hidden="true">→</span></a>
+  <button type="button" class="hv-pausa" aria-label="Pausar video" hidden></button>
+</section>
+<script src="{{ url_for('static', filename='js/hero-video.js') }}?v=6"></script>

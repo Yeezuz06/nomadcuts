@@ -12,27 +12,8 @@
 
 {% block content %}
 
-<!-- ── Hero: NOMADCUTS hecho de partículas + transiciones líquidas (WebGL) ── -->
-<section class="nx-hero" id="hero" aria-labelledby="hero-title">
-  <h1 id="hero-title" class="sr-only">NomadCuts — barbería a domicilio en Panamá</h1>
-
-  <div class="nx-stage" aria-hidden="true">
-    <canvas class="nx-gl"></canvas>
-  </div>
-  <p class="nx-wordmark" aria-hidden="true">NOMADCUTS</p>
-
-  <p class="nx-kicker">Barbería a domicilio <span>·</span> Panamá</p>
-  <div class="nx-cue" aria-hidden="true"><i></i></div>
-
-  <div class="nx-words">
-    <p class="nx-w" data-w="1" aria-hidden="true">Tu casa</p>
-    <p class="nx-w" data-w="2" aria-hidden="true">Tu hora</p>
-    <div class="nx-w nx-w--final" data-w="3">
-      <p>Tu corte</p>
-      <a href="{{ url_for('agendar') }}" class="nx-cta">Reservar <span aria-hidden="true">→</span></a>
-    </div>
-  </div>
-</section>
+{% set hero_reservar = url_for('agendar') %}
+{% include '_hero_video.html' %}
 
 <!-- ── Manifiesto + tijeras 3D ──────────────────────────────── -->
 <section class="ed-section ed-story-section" id="oficio">
@@ -318,5 +299,4 @@
 }
 </script>
 <script type="module" src="{{ url_for('static', filename='js/scene3d.js') }}"></script>
-<script type="module" src="{{ url_for('static', filename='js/hero-nomad.js') }}"></script>
 {% endblock %}

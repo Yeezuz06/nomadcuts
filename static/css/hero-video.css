@@ -1,0 +1,31 @@
+/* NomadCuts · hero en video sobre fondo claro (portada clásica y web nueva). */
+.nx-hero.hv { position: relative; height: 100vh; height: 100svh; min-height: 520px; overflow: hidden; background: #ecebea; isolation: isolate; }
+.hv-poster, .hv-poster img, .hv-video { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hv-poster img, .hv-video { object-fit: cover; object-position: 50% 30%; max-width: none; }
+.hv-video { opacity: 0; pointer-events: none; }            /* sin fundido: la imagen fija ya es el primer fotograma */
+.hv-video.listo { opacity: 1; }
+.hv .hv-cta { position: absolute; z-index: 2; left: 50%; bottom: max(36px, calc(env(safe-area-inset-bottom) + 24px)); transform: translateX(-50%);
+  display: inline-flex; align-items: center; gap: 10px; min-height: 52px; padding: 0 30px; border: 1px solid #0c0b0a; background: #fff; color: #0c0b0a;
+  font-size: 15px; font-weight: 500; letter-spacing: .02em; line-height: 1; white-space: nowrap; text-decoration: none; transition: background .25s, color .25s; }
+.hv .hv-cta:hover { background: #0c0b0a; color: #fff; }
+.hv .hv-cta:focus-visible, .hv-pausa:focus-visible { outline: 2px solid #0c0b0a; outline-offset: 3px; box-shadow: 0 0 0 3px #fff; }
+.hv-pausa { position: absolute; z-index: 2; right: 22px; bottom: calc(env(safe-area-inset-bottom) + 104px); width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(255,255,255,.72); cursor: pointer; }
+.hv-pausa[hidden] { display: none; }
+.hv-pausa::before { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 12px; transform: translate(-50%, -50%);
+  border: solid #0c0b0a; border-width: 0 3px; box-sizing: border-box; }
+.hv-pausa.en-pausa::before { width: 0; height: 0; border: solid transparent; border-width: 7px 0 7px 11px; border-left-color: #0c0b0a; margin-left: 1px; }
+
+@media (max-width: 480px) { .hv .hv-cta { padding: 0 20px; } }     /* deja sitio al asistente y a la pausa */
+@media (max-width: 360px) { .hv .hv-cta { bottom: 100px; } }
+
+/* Menú sobre el video: mismo logo, en negro */
+.hero-claro .nav.transparent, .hero-claro .w-cab.sobre-hero { background: linear-gradient(rgba(240,239,238,.96) 55%, rgba(240,239,238,0)) no-repeat border-box !important; }
+.hero-claro .nav.transparent .nav-logo-img, .hero-claro .w-cab.sobre-hero .w-logo img { filter: brightness(0); }
+.hero-claro .nav.transparent .nav-links a, .hero-claro .w-cab.sobre-hero .w-nav-ancha a, .hero-claro .w-cab.sobre-hero .w-menu summary { color: #0c0b0a; }
+.hero-claro .nav.transparent .nav-links a.nav-cta { border-color: #0c0b0a !important; color: #0c0b0a !important; }
+.hero-claro .nav.transparent .nav-links a.nav-cta:hover { background: #0c0b0a !important; color: #fff !important; }
+.hero-claro .nav.transparent .nav-toggle span { background: #0c0b0a; }
+.hero-claro .w-cab.sobre-hero .w-menu summary { border-color: #0c0b0a; }
+.hero-claro .w-cab.sobre-hero .w-cta-cab { background: #0c0b0a; color: #fff; }
+.hero-claro .nav, .hero-claro .w-cab { transition: none; }
