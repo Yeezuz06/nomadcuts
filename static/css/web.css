@@ -267,3 +267,16 @@ nav.w-dias{margin:14px -3px 6px;max-width:720px}
 .w-dias-mios span{display:flex;align-items:center;min-height:44px;padding:0 14px;border:1px solid var(--borde);border-radius:999px;color:var(--txt)}
 .w-dias-mios input:checked+span{background:var(--oro);border-color:transparent;color:#111}.w-dias-mios input:focus-visible+span{outline:2px solid var(--txt);outline-offset:2px}
 .w-horas-mias{display:grid;grid-template-columns:1fr 1fr;gap:12px}.w-horas-mias>div{min-width:0}.w-horas-mias input{width:100%;min-width:0}
+
+/* Formulario de reserva: en el teléfono, resumen corto para llegar antes a los campos */
+.w-reserva .w-ubicacion { display: flex; width: 100%; justify-content: center; margin: 8px 0 0; color: var(--txt); background: var(--bg3); border-color: #55555a; }
+.w-reserva .w-ubicacion[hidden], .w-reserva [data-ubicacion-estado]:empty { display: none; }
+.w-reserva [data-ubicacion-estado], .w-reserva #d-dir { display: block; margin-top: 6px; }
+.w-reserva fieldset .w-casilla { margin: 16px 0 12px; }
+@media (max-width: 859px) {
+  .w-reserva .w-solo-ancho { display: none; }
+  .w-reserva .w-reserva-resumen { padding: 14px 17px; }
+  .w-reserva .w-reserva-resumen h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .w-reserva .w-reserva-resumen .w-dl { gap: 4px 12px; margin: 0 0 4px; }
+  .w-reserva .w-reserva-resumen .w-cobro { padding: 10px 14px; margin-top: 8px; }
+}

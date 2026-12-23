@@ -26,7 +26,7 @@
       <dt>Profesional</dt><dd data-estado-profesional>{% if piloto_ux03 and perfil %}{{ perfil.nombre }} recibirá tu solicitud; NomadCuts confirma la cita{% elif piloto_ux03 %}Primera opción disponible: te diremos quién es y tú decides{% elif perfil %}Solicitado: {{ perfil.nombre }} (NomadCuts confirmará su disponibilidad){% else %}Primera opción disponible{% endif %}</dd>
     </dl>
     <table class="w-desglose" aria-label="Desglose de precio">
-      <tr><th scope="row">Servicio{% if est.nivel %} · {{ est.nivel }}{% endif %}</th><td>{{ est.f(est.servicio) }}</td></tr>
+      <tr{{ ' class="w-solo-ancho"'|safe if not est.recargo and not est.cupon }}><th scope="row">Servicio{% if est.nivel %} · {{ est.nivel }}{% endif %}</th><td>{{ est.f(est.servicio) }}</td></tr>
       {% if est.recargo %}<tr><th scope="row">Traslado (zona)</th><td>{{ est.f(est.recargo) }}</td></tr>{% endif %}
       {% if est.cupon and est.cupon.ok %}
       <tr data-cupon="ok"><th scope="row">Cupón {{ est.cupon.codigo }}</th><td>−{{ est.f(est.total - est.cupon.total) }}</td></tr>
@@ -56,24 +56,23 @@
     {% if rep %}<input type="hidden" name="rep" value="{{ rep }}">{% endif %}
     {% if errores.sector %}{% include 'web/_sector.html' %}<button class="w-btn w-btn-oro" name="revisar" value="1" formnovalidate>Revisar con este sector</button>{% endif %}
     <fieldset>
-      <legend>1 · Condiciones del domicilio</legend>
-      <label class="w-casilla"><input type="checkbox" name="condiciones" value="1" {{ 'checked' if form.get('condiciones') }} aria-describedby="e-condiciones">
-        <span>Hay una silla, un espacio con buena luz y un tomacorriente, y el barbero podrá entrar.</span></label>
-      {{ err('condiciones') }}
-    </fieldset>
-    <fieldset>
-      <legend>2 · Tus datos</legend>
+      <legend>Tus datos</legend>
       <label for="r-nombre">Nombre</label>
       <input id="r-nombre" name="nombre" autocomplete="name" value="{{ form.get('nombre', '') }}" aria-describedby="e-nombre" required>
       {{ err('nombre') }}
       <label for="r-tel">WhatsApp</label>
       <input id="r-tel" name="telefono" type="tel" autocomplete="tel" inputmode="tel" value="{{ form.get('telefono', '') }}" aria-describedby="e-telefono" required>
       {{ err('telefono') }}
+      <label class="w-casilla"><input type="checkbox" name="condiciones" value="1" {{ 'checked' if form.get('condiciones') }} aria-describedby="e-condiciones">
+        <span>Condiciones del domicilio: hay silla, buena luz y tomacorriente, y el barbero podrá entrar.</span></label>
+      {{ err('condiciones') }}
       <label for="r-dir">Dirección</label>
-      <textarea id="r-dir" name="direccion" rows="2" autocomplete="street-address" aria-describedby="e-direccion d-dir" required>{{ form.get('direccion', '') }}</textarea>
+      <textarea id="r-dir" name="direccion" rows="2" autocomplete="street-address" aria-describedby="e-direccion d-dir" placeholder="Edificio o casa, calle y apartamento" required>{{ form.get('direccion', '') }}</textarea>
+      <button class="w-btn w-ubicacion" type="button" data-mi-ubicacion hidden>Usar mi ubicación</button>
+      <span class="w-nota" role="status" data-ubicacion-estado></span>
       <input type="hidden" name="direccion_ref" value="{{ dir_ref }}">
       {% if otro_sector %}<span class="w-nota" role="status" data-otro-sector>Cambiaste de sector y quitamos la dirección anterior. {{ 'Esta es la que guardaste para ' ~ sel.sector_txt ~ '; confírmala.' if form.get('direccion') else 'Escribe la de ' ~ (sel.sector_txt or 'tu sector') ~ '.' }}</span>{% endif %}
-      <span class="w-nota" id="d-dir">NomadCuts la usa para atender esta cita y queda en su registro. Coordinaremos contigo la ubicación exacta.</span>
+      <span class="w-nota" id="d-dir">NomadCuts la usa para atender esta cita y queda en su registro.</span>
       {{ err('direccion') }}
       {% if cta %}{% include 'web/_extras_cuenta.html' %}{% endif %}
       <details class="nc-opcionales" {{ 'open' if form.get('email') or form.get('cupon') or form.get('notas') or est.cupon }}>

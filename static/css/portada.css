@@ -430,3 +430,4 @@ body.w-portada { --gold: #C9A96A; --gold-dim: #8C7548; --bg-2: #141311; --bg-3: 
   padding: 10px 14px; border-radius: 14px 14px 14px 4px; box-shadow: 0 8px 24px rgba(0,0,0,.45);
   opacity: 0; transform: translateY(8px); transition: opacity .35s var(--ease), transform .35s var(--ease); pointer-events: none; }
 .ncb-tease.show { opacity: 1; transform: none; pointer-events: auto; cursor: pointer; }
+

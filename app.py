@@ -613,7 +613,7 @@ LIMITADOR_CLIENTE = seguridad.LimitadorIntentos(
     maximo=config.LOGIN_MAX_INTENTOS, ventana=config.LOGIN_VENTANA_SEG, bloqueo=config.LOGIN_BLOQUEO_SEG)
 RUTAS_NO_INDEXABLES = ('/admin', '/portal', '/cuenta', '/mi-cita', '/disponibilidad', '/reservar', '/offline')
 RUTAS_PRIVADAS_CLIENTE = ('/cuenta', '/mi-cita')
-PWA_VERSION = '2026-12-plataforma'
+PWA_VERSION = '2026-12-rapida'
 PWA_PRECACHE = ('/offline', '/static/css/web.css', '/static/js/web.js', '/static/js/buscar-lugar.js', '/static/js/vigencia.js', '/static/img/logo.png',
                 '/static/img/icon-192.png', '/static/img/icon-512.png', '/static/img/favicon-32.png')
 

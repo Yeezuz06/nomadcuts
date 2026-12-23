@@ -155,3 +155,20 @@
   var hoyFila = document.querySelector('nav.w-dias [aria-current]');
   if (hoyFila) { hoyFila.parentNode.scrollLeft = hoyFila.offsetLeft - 60; }
 })();
+
+/* Dirección con un toque: pone el enlace del mapa en el campo. La ubicación solo se pide al pulsar el botón. */
+(function () {
+  var b = document.querySelector('[data-mi-ubicacion]'), d = document.getElementById('r-dir'), e = document.querySelector('[data-ubicacion-estado]');
+  if (!b || !d || !navigator.geolocation) { return; }
+  b.hidden = false;
+  b.addEventListener('click', function () {
+    b.disabled = true; e.textContent = 'Buscando tu ubicación…';
+    navigator.geolocation.getCurrentPosition(function (p) {
+      var texto = d.value.replace(/\s*https:\/\/maps\.google\.com\/\?q=[-\d.,]+/g, '').trim();
+      d.value = (texto ? texto + '\n' : '') + 'https://maps.google.com/?q=' + p.coords.latitude.toFixed(6) + ',' + p.coords.longitude.toFixed(6);
+      d.dispatchEvent(new Event('input', { bubbles: true }));
+      b.disabled = false; e.textContent = 'Ubicación añadida. Agrega el número de casa o apartamento.';
+      d.focus(); d.setSelectionRange(0, 0);
+    }, function () { b.disabled = false; e.textContent = 'No pudimos ver tu ubicación. Escribe la dirección.'; }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  });
+})();

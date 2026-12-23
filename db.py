@@ -9,7 +9,7 @@ import os
 import re
 import sqlite3
 
-from flask import g, has_app_context
+from flask import g, has_app_context, has_request_context, request
 
 DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 SQLITE_PATH  = os.environ.get('SQLITE_PATH', 'nomadcuts.db')
@@ -76,18 +76,65 @@ class _PGCursor:
         return [Row(cols, r) for r in self._cur.fetchall()]
 
 
+class _PGLeido:
+    """Resultado ya leído de una consulta repetida: filas nuevas cada vez, así nadie altera la copia guardada."""
+    lastrowid = None
+
+    def __init__(self, cols, filas):
+        self._c, self._f, self._i, self.rowcount = cols, filas, 0, len(filas)
+
+    def fetchone(self):
+        if self._i >= len(self._f):
+            return None
+        self._i += 1
+        return Row(self._c, self._f[self._i - 1])
+
+    def fetchall(self):
+        resto, self._i = self._f[self._i:], len(self._f)
+        return [Row(self._c, r) for r in resto]
+
+
+_NO_REPETIBLE = re.compile(r'\bFOR\s+(UPDATE|SHARE)\b|\b(nextval|txid_\w+|pg_\w+|random)\s*\(', re.IGNORECASE)
+_CAMBIA_TABLAS = re.compile(r'^\s*(CREATE|DROP|ALTER)\b', re.IGNORECASE)
+
+
 class _PGConn:
     """Envuelve psycopg para hablar el mismo dialecto que sqlite3 (placeholders ?)."""
 
     def __init__(self, url):
         import psycopg
         self._conn = psycopg.connect(url, connect_timeout=15)
+        self._leido = None                                  # {} solo en páginas de lectura (GET); None = sin guardar
+        self._tablas = None
+
+    def recordar_lecturas(self, si=True):
+        """La base está en otro servidor: en una página de lectura, la misma consulta se pide una sola vez."""
+        self._leido = {} if si else None
+
+    def tablas(self):
+        """Nombres de todas las tablas, en una consulta por conexión (cualquier CREATE/DROP/ALTER la invalida)."""
+        if self._tablas is None:
+            self._tablas = {f[0] for f in self.execute('SELECT table_name FROM information_schema.tables').fetchall()}
+        return self._tablas
 
     @staticmethod
     def _sql(sql):
         return sql.replace('%', '%%').replace('?', '%s')
 
     def execute(self, sql, params=()):
+        if self._leido is not None:
+            if sql.lstrip()[:6].upper() == 'SELECT' and not _NO_REPETIBLE.search(sql):
+                clave = (sql, tuple((type(p), p) for p in params))
+                if clave not in self._leido:
+                    c = self._ejecutar(sql, params)
+                    self._leido[clave] = (c._cols(), c._cur.fetchall())
+                return _PGLeido(*self._leido[clave])
+            self._leido.clear()                             # cualquier escritura: lo leído ya no vale
+        if _CAMBIA_TABLAS.match(sql):
+            self._tablas = None
+        return self._ejecutar(sql, params)
+
+    def _ejecutar(self, sql, params=()):
         m = _INSERT_RE.match(sql)
         wants_id = (m and m.group(1).lower() in _TABLAS_CON_ID
                     and 'RETURNING' not in sql.upper())
@@ -104,14 +151,21 @@ class _PGConn:
         return _PGCursor(cur, lastrowid)
 
     def executemany(self, sql, seq):
+        if self._leido:
+            self._leido.clear()
         cur = self._conn.cursor()
         cur.executemany(self._sql(sql), [tuple(p) for p in seq])
         return _PGCursor(cur)
 
     def commit(self):
+        if self._leido:
+            self._leido.clear()
         self._conn.commit()
 
     def rollback(self):
+        if self._leido:
+            self._leido.clear()
+        self._tablas = None                                 # una tabla creada y revertida ya no existe
         self._conn.rollback()
 
     def close(self):
@@ -145,6 +199,8 @@ def get_db():
     if has_app_context():
         if 'db_conn' not in g:
             g.db_conn = _nueva_conexion()
+            if IS_PG and has_request_context() and request.method in ('GET', 'HEAD'):
+                g.db_conn.recordar_lecturas()
         return g.db_conn
     return _nueva_conexion()
 
@@ -167,8 +223,7 @@ def tiene_columna(conn, tabla, columna):
 def tiene_tabla(conn, tabla):
     """True si la tabla existe (solo lectura; SQLite y Postgres)."""
     if hasattr(conn, '_conn'):
-        return conn.execute('SELECT 1 FROM information_schema.tables WHERE table_name = ?',
-                            (tabla,)).fetchone() is not None
+        return tabla in conn.tablas()
     return conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
                         (tabla,)).fetchone() is not None
 
@@ -206,6 +261,8 @@ def iniciar_transaccion(conn):
         raise TransaccionAjena('hay escrituras sin confirmar en esta conexión')
     if not hasattr(conn, '_conn'):
         conn.execute('BEGIN IMMEDIATE')
+    else:
+        conn.recordar_lecturas(False)                       # dentro de la operación siempre se lee lo último
 
 
 # ── Esquema ───────────────────────────────────────────────────
