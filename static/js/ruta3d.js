@@ -20,8 +20,7 @@ if (sec && !reducido && hayWebgl()) {
 
 function iniciar(sec) {
   const caja = sec.querySelector('.rt-lienzo'), fijo = sec.querySelector('.rt-fijo');
-  const textos = [...sec.querySelectorAll('.rt-texto')], pista = sec.querySelector('.rt-toca');
-  const sectores = [...sec.querySelectorAll('[data-sectores] li')].map((l) => l.textContent.trim()).slice(0, 4);
+  const textos = [...sec.querySelectorAll('.rt-texto')];
   const movil = matchMedia('(max-width: 760px)').matches;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -111,15 +110,15 @@ function iniciar(sec) {
       }
     }
   }
-  fila(caja3(1, 1, 1), M.papel, torres); fila(caja3(1, 1, 1), M.papel, bajas);
+  const crecen = [fila(caja3(1, 1, 1), M.papel, torres), fila(caja3(1, 1, 1), M.papel, bajas)];
   const perfil = new THREE.Shape(); perfil.moveTo(-1.85, 0); perfil.lineTo(0, 1.15); perfil.lineTo(1.85, 0); perfil.closePath();
   const gTecho = new THREE.ExtrudeGeometry(perfil, { depth: 3.6, bevelEnabled: false }); gTecho.translate(0, 0, -1.8);
-  fila(gTecho, mate('#E2DDD4'), techos);
-  fila(cil(0.09, 0.13, 1.5, 8), M.madera, troncos); fila(new THREE.IcosahedronGeometry(0.95, 1), M.verde, copas);
-  const mVentana = new THREE.MeshBasicMaterial({ color: '#D9D6D0' }); fila(caja3(1, 1, 0.03), mVentana, ventanas, false);
+  crecen.push(fila(gTecho, mate('#E2DDD4'), techos), fila(cil(0.09, 0.13, 1.5, 8), M.madera, troncos), fila(new THREE.IcosahedronGeometry(0.95, 1), M.verde, copas));
+  const mVentana = new THREE.MeshBasicMaterial({ color: '#D9D6D0' }); crecen.push(fila(caja3(1, 1, 0.03), mVentana, ventanas, false));
 
   // La torre en espiral del centro de Panamá
-  for (let i = 0; i < 26; i++) { const m = malla(caja3(3.1 - i * 0.045, 0.62, 3.1 - i * 0.045), M.papel, -11, 0.31 + i * 0.64, -19, scene); m.rotation.y = i * 0.15; }
+  const espiral = new THREE.Group(); scene.add(espiral); crecen.push(espiral);
+  for (let i = 0; i < 26; i++) { const m = malla(caja3(3.1 - i * 0.045, 0.62, 3.1 - i * 0.045), M.papel, -11, 0.31 + i * 0.64, -19, espiral); m.rotation.y = i * 0.15; }
 
   // ── Faroles ──
   const postes = [], focos = [];
@@ -127,27 +126,8 @@ function iniciar(sec) {
     const u = i / 64, c = ruta.getPointAt(u), l = ruta.getTangentAt(u).cross(arriba).normalize(), s = i % 8 === 1 ? 1 : -1;
     postes.push({ x: c.x + l.x * 2.3 * s, y: 1.6, z: c.z + l.z * 2.3 * s }); focos.push({ x: c.x + l.x * 2.3 * s, y: 3.25, z: c.z + l.z * 2.3 * s });
   }
-  fila(cil(0.04, 0.06, 3.2, 8), M.negro, postes);
-  const mFoco = new THREE.MeshBasicMaterial({ color: '#D9D6D0' }); fila(bola(0.15), mFoco, focos, false);
-
-  // ── Letreros con las zonas que se atienden hoy ──
-  const letreros = [], PASO = [0.24, 0.41, 0.8, 0.93];
-  sectores.forEach((nombre, i) => {
-    const u = lerp(S0, S1, PASO[i]), c = ruta.getPointAt(u), t = ruta.getTangentAt(u);
-    const c2 = document.createElement('canvas'); c2.width = 1024; c2.height = 224;
-    const g = c2.getContext('2d'); g.fillStyle = '#171615'; g.fillRect(0, 0, 1024, 224); g.strokeStyle = '#D2A84E'; g.lineWidth = 8; g.strokeRect(16, 16, 992, 192);
-    g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    let px = 118; do { g.font = `700 ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`; px -= 4; } while (g.measureText(nombre).width > 900);
-    g.fillText(nombre, 512, 118);
-    const tex = new THREE.CanvasTexture(c2); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const p = new THREE.Group(); p.position.copy(c); p.rotation.y = Math.atan2(-t.x, -t.z); scene.add(p);
-    malla(cil(0.07, 0.07, 4.3, 10), M.negro, -2.45, 2.15, 0, p); malla(cil(0.07, 0.07, 4.3, 10), M.negro, 2.45, 2.15, 0, p);
-    malla(caja3(5, 0.09, 0.09), M.negro, 0, 4.25, 0, p);
-    const cara = new THREE.MeshBasicMaterial({ map: tex });
-    p.scale.setScalar(1.12);
-    letreros.push({ p, u });
-    malla(caja3(4.5, 0.985, 0.08), [M.negro, M.negro, M.negro, M.negro, cara, cara], 0, 3.65, 0, p);
-  });
+  crecen.push(fila(cil(0.04, 0.06, 3.2, 8), M.negro, postes));
+  const mFoco = new THREE.MeshBasicMaterial({ color: '#D9D6D0' }); crecen.push(fila(bola(0.15), mFoco, focos, false));
 
   // ── Personas ──
   function persona({ ropa, piel, gorra }) {
@@ -221,17 +201,13 @@ function iniciar(sec) {
   for (const h of [C.bi, C.bd]) { h.rotation.x = -0.5; }
   const capa = malla(new THREE.CylinderGeometry(0.14, 0.4, 0.62, 32, 1, true), mate('#FFFFFF', { side: THREE.DoubleSide }), 0, 0.36, 0.03, C.torso);
   const falda = malla(caps(0.25, 0.42), M.blanco, 0, 0.05, 0.26, C.torso); falda.rotation.x = Math.PI / 2; falda.scale.set(1.35, 1, 0.62);
-  // Cortes para elegir: cada toque pone el siguiente
+  // Llega con el pelo largo y termina con un fade
   const cortes = [], corte = () => { const g = new THREE.Group(); C.cabeza.add(g); cortes.push(g); return g; };
   const casco = (g, r, y, mat, corte2 = 1.35) => { const c = malla(new THREE.SphereGeometry(r, 28, 14, 0, 6.3, 0, corte2), mat, 0, y, -0.016, g); c.scale.y = 1.14; return c; };
   const rizos = (g, n, r, y, t, tope) => { for (let i = 0; i < n; i++) { const a = i * 2.4, h = 1 - (i / n) * tope, s = Math.sqrt(1 - h * h); malla(bola(t), M.pelo, Math.cos(a) * s * r, y + h * r, Math.sin(a) * s * r - 0.02, g); } };
   const degradado = mate('#4A3225', { roughness: 1 });
   let g = corte(); casco(g, 0.3, 0.14, M.pelo, 1.75); rizos(g, 46, 0.29, 0.14, 0.062, 1.15);                                    // largo, como llega
   g = corte(); casco(g, 0.206, 0.112, degradado, 1.4); rizos(g, 26, 0.17, 0.17, 0.052, 0.62);                                   // fade con rizos
-  g = corte(); casco(g, 0.206, 0.112, degradado, 1.4); for (let i = 0; i < 9; i++) { const a = -0.75 + i * 0.27; malla(bola(0.068), M.pelo, 0, 0.12 + Math.cos(a) * 0.22, Math.sin(-a) * 0.21, g).scale.set(0.75, 1.5, 1); }   // mohawk
-  g = corte(); casco(g, 0.206, 0.112, M.pelo, 1.42);                                                                                  // rapado
-  g = corte(); casco(g, 0.206, 0.112, degradado, 1.4); malla(cil(0.195, 0.2, 0.15, 28), M.pelo, 0, 0.285, -0.016, g);                // flat top
-  let elegido = 0;
   // Herramientas en la mano derecha
   malla(caja3(0.05, 0.2, 0.06), M.oro, 0, -0.34, 0.03, B.cd); malla(caja3(0.07, 0.04, 0.07), M.blanco, 0, -0.45, 0.03, B.cd);
   const luzCasa = new THREE.PointLight('#FFD9A8', 0, 18, 1.15); luzCasa.position.set(0.8, 3, 0.6); casa.add(luzCasa);
@@ -240,15 +216,13 @@ function iniciar(sec) {
   const TOMAS = [[0, 19, 11, 9], [0.14, 10.5, 4.4, 10], [0.27, 14, 10.5, 14], [0.42, 8, 2.9, 150], [0.55, 12, 5, 8], [0.68, 12, 6.5, 10]];
   const toma = (p) => { let i = 0; while (i < TOMAS.length - 2 && p > TOMAS[i + 1][0]) { i++; } const a = TOMAS[i], b = TOMAS[i + 1], t = tramo(p, a[0], b[0]); return [1, 2, 3].map((k) => lerp(a[k], b[k], t)); };
 
-  // ── Interacción: arrastrar mueve la cámara; tocar hace saltar la moto o cambia el corte ──
+  // ── Interacción: arrastrar mueve la cámara; tocar hace saltar la moto ──
   const m = { x0: 0, giro: 0, meta: 0, activo: false, movido: 0, salto: 0 };
   let p = 0;
   fijo.addEventListener('pointerdown', (e) => { if (e.target.closest('a,button')) { return; } m.activo = true; m.x0 = e.clientX; m.movido = 0; });
   addEventListener('pointermove', (e) => { if (!m.activo) { return; } const d = e.clientX - m.x0; m.x0 = e.clientX; m.movido += Math.abs(d); m.meta = clamp(m.meta - d * 0.005, -0.9, 0.9); });
-  const cambiar = () => { elegido = elegido % (cortes.length - 1) + 1; m.salto = 1; };
-  const suelta = () => { if (!m.activo) { return; } m.activo = false; m.meta = 0; if (m.movido < 6) { p > 0.86 ? cambiar() : (m.salto = 1); } };
+  const suelta = () => { if (!m.activo) { return; } m.activo = false; m.meta = 0; if (m.movido < 6) { m.salto = 1; } };
   addEventListener('pointerup', suelta); addEventListener('pointercancel', () => { m.activo = false; m.meta = 0; });
-  pista.addEventListener('click', cambiar);
 
   const medir = () => { const w = caja.clientWidth, h = caja.clientHeight; if (!w || !h) { return; } renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 46 : 34; camera.updateProjectionMatrix(); };
   new ResizeObserver(medir).observe(caja); medir();
@@ -258,7 +232,12 @@ function iniciar(sec) {
   const rot = (o, x, k) => { o.rotation.x = lerp(o.rotation.x, x, k); };
 
   function pintar(dt, seg) {
-    const largo = sec.offsetHeight - innerHeight, meta = clamp(-sec.getBoundingClientRect().top / largo, 0, 1);
+    const marco = sec.getBoundingClientRect(), alto0 = fijo.clientHeight, largo = marco.height - alto0, meta = clamp(-marco.top / largo, 0, 1);
+    // Entrada y salida: la escena se abre desde una ventana en el fondo oscuro y al final se recoge igual
+    const entra = tramo(-marco.top / alto0, -0.85, 0.12), sale = tramo(marco.bottom / alto0, 0.25, 1), abierta = Math.min(entra, sale), c = 1 - abierta;
+    fijo.style.clipPath = c > 0.001 ? `inset(${(c * 16).toFixed(2)}% ${(c * (movil ? 9 : 24)).toFixed(2)}% round ${(c * 30).toFixed(1)}px)` : 'none';
+    fijo.style.setProperty('--rt-velo', (0.75 * (1 - sale)).toFixed(3));
+    const sube = tramo(-marco.top / alto0, -0.55, 0.3); crecen.forEach((o, i) => { o.scale.y = Math.max(0.001, i < 2 ? sube : sube * sube); });
     p += (meta - p) * Math.min(1, dt * 7); if (Math.abs(meta - p) < 0.0002) { p = meta; }
     m.giro += (m.meta - m.giro) * Math.min(1, dt * 5); m.salto = Math.max(0, m.salto - dt * 2.2);
 
@@ -278,11 +257,8 @@ function iniciar(sec) {
     const curva = ruta.getTangentAt(Math.min(s + 0.015, 1)).cross(t).y; moto.rotation.z = clamp(curva * 1.6, -0.24, 0.24) * (1 - tramo(p, 0.62, 0.68)); moto.rotation.x = -hop * 0.5;
     ruedas.forEach((r) => { r.rotation.x = s * 420; }); tPoste.offset.y = -seg * 0.35;
 
-    // Los letreros se levantan al acercarse la moto y se guardan al pasar
-    letreros.forEach((l) => { const d = (l.u - s) * 160, v = tramo(d, 46, 26) * tramo(d, -3.5, 0.5); l.p.visible = v > 0.01; l.p.position.y = (v - 1) * 5.2; });
-
     // El barbero: maneja → camina a la puerta → corta
-    const camina = clamp((p - 0.69) / 0.13, 0, 1), dentro = tramo(p, 0.8, 0.86), k = Math.min(1, dt * 12);
+    const camina = clamp((p - 0.69) / 0.13, 0, 1), k = Math.min(1, dt * 12);
     if (camina <= 0) {
       moto.updateMatrixWorld(); barbero.position.set(0, 0.06, -0.24).applyMatrix4(moto.matrixWorld); barbero.quaternion.copy(moto.quaternion);
       rot(B.pi, -1.25, k); rot(B.pd, -1.25, k); rot(B.ri, 1.35, k); rot(B.rd, 1.35, k); rot(B.bi, -1.05, k); rot(B.bd, -1.05, k); rot(B.ci, -0.35, k); rot(B.cd, -0.35, k); B.torso.rotation.x = 0.12;
@@ -300,12 +276,11 @@ function iniciar(sec) {
     puerta.rotation.y = -1.9 * tramo(p, 0.71, 0.76) ; const abre = tramo(p, 0.78, 0.88);
     techo.position.y = abre * 9; techo.rotation.z = abre * 0.25; techo.visible = abre < 0.98; fachada.position.y = -2.85 * tramo(p, 0.81, 0.89); fachada.visible = fachada.position.y > -2.84;
     luzCasa.intensity = 9.5 * tramo(p, 0.58, 0.76);
-    const listo = elegido || (p > 0.95 ? 1 : 0); cortes.forEach((c, i) => { c.visible = i === listo; });
-    const pop = 1 + Math.sin(m.salto * Math.PI) * 0.18 * dentro; cortes[listo].scale.setScalar(listo ? pop : lerp(1.12, 0.74, tramo(p, 0.87, 0.95)));
-    if (p < 0.8) { elegido = 0; }
+    const listo = p > 0.95 ? 1 : 0; cortes.forEach((c, i) => { c.visible = i === listo; });
+    cortes[listo].scale.setScalar(listo ? 1 : lerp(1.12, 0.74, tramo(p, 0.87, 0.95)));
 
     // Cámara: sigue a la moto y termina frente a la casa abierta
-    const [dist, alto, grados] = toma(p), ang = grados * Math.PI / 180, atras = dist * Math.cos(ang), lado = -dist * Math.sin(ang), z = tramo(p, 0.66, 0.84), cerca = tramo(p, 0.85, 0.97), alarga = camera.aspect < 1 ? 1.18 : 1;
+    const [dist, alto, grados] = toma(p), ang = grados * Math.PI / 180, atras = dist * Math.cos(ang), lado = -dist * Math.sin(ang), z = tramo(p, 0.66, 0.84), cerca = tramo(p, 0.85, 0.97), alarga = (camera.aspect < 1 ? 1.18 : 1) * lerp(1.45, 1, entra);
     const delante = 3 * Math.max(0, Math.cos(ang)); foco.set(moto.position.x + t.x * delante, lerp(1.35, 1.9, Math.max(0, Math.cos(ang))), moto.position.z + t.z * delante);
     ojo.set(foco.x - t.x * atras * alarga - izq0(t).x * lado, alto * alarga, foco.z - t.z * atras * alarga - izq0(t).z * lado);
     const lejosCasa = (camera.aspect < 1 ? 1.25 : 1) * lerp(1, 0.52, cerca);
@@ -320,7 +295,6 @@ function iniciar(sec) {
     fijo.style.setProperty('--rt-tinta', p < 0.36 ? '#141312' : '#FFFFFF');
     fijo.style.setProperty('--rt-halo', p < 0.36 ? 'rgba(237,237,236,.75)' : 'rgba(12,11,10,.5)');
     textos.forEach((x) => { x.classList.toggle('is-ver', p >= +x.dataset.de && p < +x.dataset.a); });
-    pista.classList.toggle('is-ver', p > 0.93);
     renderer.render(scene, camera);
   }
   const aux3 = new THREE.Color(), _iz = new THREE.Vector3(); const izq0 = (t) => _iz.copy(t).cross(eje).normalize();
