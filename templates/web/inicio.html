@@ -44,11 +44,15 @@
     <div class="rt-lienzo" aria-hidden="true"></div>
     <img class="rt-foto" src="{{ url_for('static', filename='img/barbero-tijera.webp') }}" alt="Barbero de NomadCuts cortando el cabello en la sala de un cliente" loading="lazy">
     <div class="rt-textos">
-      <p class="rt-texto" data-de="0.02" data-a="0.15">Tu barbero sale hacia ti.</p>
-      <p class="rt-texto" data-de="0.2" data-a="0.58">Cruza la ciudad por ti.</p>
-      <p class="rt-texto" data-de="0.66" data-a="0.82">Llega a tu puerta.</p>
-      <p class="rt-texto" data-de="0.88" data-a="2">Y te corta en tu sala.</p>
+      <p class="rt-texto" data-de="0" data-a="0.024">Tú quédate en casa.</p>
+      <p class="rt-texto" data-de="0.028" data-a="0.075">Agenda fácil, sin esperar.</p>
+      <p class="rt-texto" data-de="0.15" data-a="0.27">Desde tu teléfono o computador.</p>
+      <p class="rt-texto" data-de="0.4" data-a="0.6">La barbería llega a tu puerta.</p>
+      <p class="rt-texto" data-de="0.66" data-a="0.79">Un corte de calidad en tu sala.</p>
+      <p class="rt-texto" data-de="0.83" data-a="0.9">En el portal.</p>
+      <p class="rt-texto" data-de="0.94" data-a="2">O en el patio.</p>
     </div>
+    <a class="w-btn w-btn-oro rt-btn" href="#disponibilidad">Reservar mi cita</a>
   </div>
 </section>
 
@@ -68,6 +72,20 @@
       {% if niveles_precio %}<p class="nota" data-nota-niveles>Con un Barbero Pro, más experiencia: {% for valor, nombre, precio in servicios if precios_pro.get(nombre, precio) != precio %}{{ nombre|lower }} ${{ '%g'|format(precios_pro[nombre]) }}{{ ', ' if not loop.last }}{% endfor %}. Ves el precio de cada barbero antes de elegir.</p>{% endif %}
     </div>
     <div class="ed-3d" id="scissors-3d" aria-hidden="true"><img class="ed-3d-fallback" src="{{ url_for('static', filename='img/tijeras.jpg') }}" alt="" loading="lazy"></div>
+  </div>
+</section>
+
+{#- La ciudad: escena 3D para tocar (static/js/ciudad3d.js). Sin WebGL quedan el texto y el botón. -#}
+<section class="cd" data-ciudad aria-label="Un barbero va al punto de la ciudad que elijas">
+  <div class="cd-fijo">
+    <div class="cd-lienzo" aria-hidden="true"></div>
+    <div class="cd-textos">
+      <p class="cd-texto" data-de="0" data-a="0.3">La ciudad está en tranque.</p>
+      <p class="cd-texto" data-de="0.36" data-a="0.62">Sale el barbero más cercano.</p>
+      <p class="cd-texto" data-de="0.68" data-a="2">Toca dónde estás.</p>
+    </div>
+    <p class="cd-estado" role="status"></p>
+    <a class="w-btn w-btn-oro cd-btn" href="#disponibilidad">Reservar en mi zona</a>
   </div>
 </section>
 
@@ -119,5 +137,6 @@
 <script src="{{ url_for('static', filename='js/script.js') }}?v={{ pwa_version }}" defer></script>
 <script type="module" src="{{ url_for('static', filename='js/scene3d.js') }}?v={{ pwa_version }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/ruta3d.js') }}?v={{ pwa_version }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/ciudad3d.js') }}?v={{ pwa_version }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/portada.js') }}?v={{ pwa_version }}"></script>
 {% endblock %}
