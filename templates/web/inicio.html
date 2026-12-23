@@ -18,14 +18,30 @@
 {% include '_hero_video.html' %}
 </div>
 
-<section class="w-hero p-buscar p-ancho">
+{% set abiertos = sectores if piloto_ux03 else [] %}
+{#- La ruta: escena 3D que avanza con el scroll (static/js/ruta3d.js). Sin WebGL o con «reducir movimiento» queda la foto con los textos. -#}
+<section class="rt" data-ruta aria-label="Cómo llega NomadCuts a tu casa">
+  <div class="rt-fijo">
+    <div class="rt-lienzo" aria-hidden="true"></div>
+    <img class="rt-foto" src="{{ url_for('static', filename='img/barbero-tijera.webp') }}" alt="Barbero de NomadCuts cortando el cabello en la sala de un cliente" loading="lazy">
+    <div class="rt-textos">
+      <p class="rt-texto" data-de="0" data-a="0.13">Tu barbero sale hacia ti.</p>
+      <p class="rt-texto" data-de="0.2" data-a="0.58">Cruza la ciudad por ti.</p>
+      <p class="rt-texto" data-de="0.66" data-a="0.82">Llega a tu puerta.</p>
+      <p class="rt-texto" data-de="0.88" data-a="2">Y te corta en tu sala.</p>
+    </div>
+    <button class="rt-toca" type="button">Cámbiale el corte</button>
+    <a class="rt-saltar" href="#disponibilidad">Ir a reservar</a>
+    {% if abiertos %}<ul class="rt-zonas" data-sectores aria-label="Zonas que atendemos">{% for s in abiertos %}<li>{{ s.nombre }}</li>{% endfor %}</ul>{% endif %}
+  </div>
+</section>
+
+<section class="w-hero p-buscar p-ancho" id="reservar">
   <div class="w-hero-txt">
-    <p class="w-eti">Reserva en línea</p>
-    <h2 class="p-titulo">Tu corte a domicilio.</h2>
-    <p class="w-lead">En casa o en la oficina{{ ', en los sectores que atendemos' if piloto_ux03 and sectores }}. {% if anticipo_visto == 0 %}Reserva sin anticipo y paga al terminar.{% else %}Elige tu servicio y consulta el precio antes de reservar.{% endif %}</p>
+    <h2 class="p-titulo" id="t-buscar">Reserva tu corte</h2>
+    <p class="w-lead">{{ 'Pagas al terminar.' if anticipo_visto == 0 else 'Ves el precio antes de reservar.' }}</p>
   </div>
   <form id="disponibilidad" class="w-tarjeta w-buscador" method="GET" action="/disponibilidad" aria-labelledby="t-buscar">
-    <h2 id="t-buscar">Reserva tu corte</h2>
     {% if piloto_ux03 and sectores %}{% include 'web/_sector.html' %}
     {% elif zonas %}
     <label for="b-zona">Zona</label>
@@ -36,94 +52,37 @@
     {% endif %}
     {% include 'web/_que_y_cuando.html' %}
     <button class="w-btn w-btn-oro w-btn-full" type="submit">Ver horarios</button>
-    <p class="w-nota">Sin crear cuenta. Ves precio y horarios antes de dar tus datos.</p>
+    <p class="w-nota">Sin crear cuenta.</p>
   </form>
 </section>
 
 <div class="p-nomad">
-<section class="ed-section ed-story-section" id="oficio">
-  <div class="ed-story-pin"><div class="container ed-story">
+<section class="ed-section ed-story-section" id="oficio" aria-labelledby="t-precios">
+  <div class="container ed-story" id="servicios">
     <div>
-      <span class="ed-label" data-reveal>El oficio</span>
-      <p class="ed-lede js-split">Sin filas ni traslados: el <em>oficio</em> del barbero, con la calma de tu propio espacio.</p>
-      <div class="ed-facts">
-        <div class="ed-fact"><h3>A domicilio</h3><p>Llegamos a tu hogar u oficina a la hora acordada.</p></div>
-        <div class="ed-fact"><h3>Equipo profesional</h3><p>Máquinas, tijeras y todo lo necesario para el corte. Tú solo pones el espacio.</p></div>
-        <div class="ed-fact"><h3>Pago simple</h3><p data-regla-cobro>{{ regla_cobro }}</p></div>
+      <h2 class="ed-title js-split" id="t-precios">Elige y toca</h2>
+      <div class="ed-menu">
+        {% for valor, nombre, precio in servicios %}
+        <a class="ed-menu-item" href="#disponibilidad" data-servicio="{{ valor }}">
+          <div class="ed-menu-name">{{ nombre }}</div>
+          <div class="ed-menu-price">{% if niveles_precio and precios_pro.get(nombre, precio) != precio %}<small class="p-desde">desde</small> {% endif %}${{ '%g'|format(precio) }}</div>
+        </a>
+        {% endfor %}
       </div>
+      {% if niveles_precio %}<p class="nota" data-nota-niveles>Con un Barbero Pro, más experiencia: {% for valor, nombre, precio in servicios if precios_pro.get(nombre, precio) != precio %}{{ nombre|lower }} ${{ '%g'|format(precios_pro[nombre]) }}{{ ', ' if not loop.last }}{% endfor %}. Ves el precio de cada barbero antes de elegir.</p>{% endif %}
     </div>
     <div class="ed-3d" id="scissors-3d" aria-hidden="true"><img class="ed-3d-fallback" src="{{ url_for('static', filename='img/tijeras.jpg') }}" alt="" loading="lazy"></div>
-  </div></div>
-</section>
-
-<section class="ed-section" id="servicios" aria-labelledby="t-precios">
-  <div class="container">
-    <div class="ed-head">
-      <div><span class="ed-label" data-reveal>La carta</span><h2 class="ed-title js-split" id="t-precios">Servicios</h2></div>
-      <p class="ed-intro" data-reveal>Precios claros, sin sorpresas. Elige el servicio y reserva la hora que mejor te quede.</p>
-    </div>
-    <div class="ed-menu">
-      {% for valor, nombre, precio in servicios %}
-      <a class="ed-menu-item" href="#disponibilidad" data-servicio="{{ valor }}">
-        <div><div class="ed-menu-name"><span class="ed-menu-num">{{ '%02d'|format(loop.index) }}</span>{{ nombre }}</div>
-          <p class="ed-menu-desc">{{ duracion[valor] }} min aprox.</p></div>
-        <div class="ed-menu-price">{% if niveles_precio and precios_pro.get(nombre, precio) != precio %}<small class="p-desde">desde</small> {% endif %}${{ '%g'|format(precio) }}<small>por visita</small></div>
-      </a>
-      {% endfor %}
-    </div>
-    {% if niveles_precio %}<p class="nota" data-nota-niveles>Con un Barbero Pro, más experiencia: {% for valor, nombre, precio in servicios if precios_pro.get(nombre, precio) != precio %}{{ nombre|lower }} ${{ '%g'|format(precios_pro[nombre]) }}{{ ', ' if not loop.last }}{% endfor %}. Ves el precio de cada barbero antes de elegir.</p>{% endif %}
-    <p class="nota">Algunas zonas tienen un recargo por traslado; lo verás antes de confirmar.</p>
   </div>
 </section>
 
-<section class="ed-section" id="galeria" aria-labelledby="t-galeria">
-  <div class="container">
-    <div class="ed-head"><div><span class="ed-label" data-reveal>El trabajo</span><h2 class="ed-title js-split" id="t-galeria">Precisión en cada <em>detalle</em></h2></div></div>
-    <div class="ed-gallery">
-      <figure><img src="{{ url_for('static', filename='img/barbero-tijera.webp') }}" alt="Barbero de NomadCuts cortando con tijera en un apartamento" loading="lazy"><figcaption>En tu sala</figcaption></figure>
-      <figure><img src="{{ url_for('static', filename='img/barbero-maquina.webp') }}" alt="Barbero de NomadCuts haciendo un fade a domicilio" loading="lazy"><figcaption>Fade a domicilio</figcaption></figure>
-      <figure><img src="{{ url_for('static', filename='img/corte.jpg') }}" alt="Corte de cabello a domicilio" loading="lazy"><figcaption>Corte</figcaption></figure>
-      <figure><img src="{{ url_for('static', filename='img/rasurado.jpg') }}" alt="Arreglo de barba a domicilio" loading="lazy"><figcaption>Barba</figcaption></figure>
-    </div>
-  </div>
+<section class="p-tira" id="galeria" aria-label="Trabajos a domicilio" tabindex="0">
+  {% for archivo, alt in (('barbero-tijera.webp', 'Barbero de NomadCuts cortando con tijera en un apartamento'), ('corte.jpg', 'Corte de cabello a domicilio'), ('barbero-maquina.webp', 'Barbero de NomadCuts haciendo un fade a domicilio'), ('rasurado.jpg', 'Arreglo de barba a domicilio')) %}
+  <img src="{{ url_for('static', filename='img/' ~ archivo) }}" alt="{{ alt }}" loading="lazy" draggable="false">
+  {% endfor %}
 </section>
-
-{% set abiertos = sectores if piloto_ux03 else [] %}
-{% if abiertos %}
-<section class="ed-section" id="zona" aria-labelledby="t-zona">
-  <div class="container">
-    <div class="ed-head">
-      <div><span class="ed-label" data-reveal>Dónde estamos</span><h2 class="ed-title js-split" id="t-zona">Llegamos a <em>tu zona</em></h2></div>
-      <p class="ed-intro" data-reveal>No tenemos local: la barbería se mueve contigo.</p>
-    </div>
-    <ul class="zona-list" data-sectores>{% for s in abiertos %}<li>{{ s.nombre }}</li>{% endfor %}</ul>
-    <p class="zona-note">¿Tu sector no aparece? Escríbelo en el buscador: si aún no llegamos, nos dices que te interesa.</p>
-  </div>
-</section>
-{% endif %}
 </div>
 
 <div class="p-raya p-ancho">
-<section class="w-sec w-dos p-dos" aria-labelledby="t-domicilio">
-  <div>
-    <h2 id="t-domicilio">Qué necesitamos en el domicilio</h2>
-    <ul class="w-check">
-      <li>Una silla y un espacio de unos 2 × 2 m con buena luz.</li>
-      <li>Un tomacorriente cerca.</li>
-      <li>Acceso para el barbero (portería avisada, si aplica).</li>
-    </ul>
-  </div>
-  <div>
-    <h2>Qué pasa después de solicitar</h2>
-    <ol class="w-pasos">
-      <li>Recibes un enlace privado para ver tu cita.</li>
-      <li>NomadCuts confirma el horario y la persona que te atenderá.</li>
-      <li>Coordinamos contigo la dirección exacta.</li>
-      <li>El día de la cita te avisamos cuando el barbero vaya en camino.</li>
-    </ol>
-  </div>
-</section>
-
 {% if resenas %}
 <section class="w-sec" aria-labelledby="t-resenas">
   <h2 id="t-resenas">Reseñas verificadas</h2>
@@ -143,26 +102,18 @@
 <div class="p-nomad">
 <section class="ed-section" id="preguntas" aria-labelledby="t-preguntas">
   <div class="container ed-faq">
-    <div><span class="ed-label" data-reveal>Preguntas</span><h2 class="ed-title js-split" id="t-preguntas">Antes de reservar</h2>
+    <div><h2 class="ed-title js-split" id="t-preguntas">Antes de reservar</h2>
       <div class="ed-3d ed-3d--pole" id="pole-3d" aria-hidden="true"></div></div>
     <div class="faq-list" data-reveal>
       <details class="faq-item"><summary class="faq-q">¿En qué zonas trabajan?</summary><p class="faq-a">Trabajamos por sectores, según la disponibilidad de cada barbero. Escribe el tuyo en el buscador y verás los horarios.</p></details>
       <details class="faq-item"><summary class="faq-q">¿Quién me atiende?</summary><p class="faq-a">Al elegir sector, servicio y fecha verás a los barberos disponibles, con su foto y sus trabajos. Puedes escoger o dejar que te sugiramos a alguien.</p></details>
       <details class="faq-item"><summary class="faq-q">¿Qué necesito tener en casa?</summary><p class="faq-a">Una silla, un espacio con buena luz y un tomacorriente cerca. Nosotros llevamos lo demás.</p></details>
-      <details class="faq-item"><summary class="faq-q">¿Cómo se paga?</summary><p class="faq-a">{{ regla_cobro }}</p></details>
+      <details class="faq-item"><summary class="faq-q">¿Qué pasa después de solicitar?</summary><p class="faq-a">Recibes un enlace privado con tu cita. NomadCuts confirma el horario y quién te atiende, y te avisamos cuando el barbero vaya en camino.</p></details>
+      <details class="faq-item"><summary class="faq-q">¿Cómo se paga?</summary><p class="faq-a" data-regla-cobro>{{ regla_cobro }}</p></details>
     </div>
   </div>
 </section>
 
-<section class="ed-cta" id="reservar">
-  <img src="{{ url_for('static', filename='img/rasurado2.jpg') }}" alt="" loading="lazy">
-  <div class="container">
-    <span class="ed-label" data-reveal>Reserva</span>
-    <h2 class="js-split">Tu próximo corte, <em>sin salir</em> de casa.</h2>
-    <a href="#disponibilidad" class="w-btn w-btn-oro">Ver horarios</a>
-    <p class="nota p-ayuda"><a href="{{ enlace(ayuda, [' un servicio a domicilio']) }}" rel="noopener" target="_blank">¿Dudas? Hablar por WhatsApp</a></p>
-  </div>
-</section>
 </div>
 {% endblock %}
 {% block scripts %}
@@ -171,5 +122,6 @@
 <script src="{{ url_for('static', filename='vendor/ScrollTrigger.min.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/script.js') }}?v={{ pwa_version }}" defer></script>
 <script type="module" src="{{ url_for('static', filename='js/scene3d.js') }}?v={{ pwa_version }}"></script>
+<script type="module" src="{{ url_for('static', filename='js/ruta3d.js') }}?v={{ pwa_version }}"></script>
 <script type="module" src="{{ url_for('static', filename='js/portada.js') }}?v={{ pwa_version }}"></script>
 {% endblock %}

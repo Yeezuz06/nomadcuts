@@ -280,3 +280,4 @@ nav.w-dias{margin:14px -3px 6px;max-width:720px}
   .w-reserva .w-reserva-resumen .w-dl { gap: 4px 12px; margin: 0 0 4px; }
   .w-reserva .w-reserva-resumen .w-cobro { padding: 10px 14px; margin-top: 8px; }
 }
+.w-reserva .w-cobro-fila[hidden] { display: none; }

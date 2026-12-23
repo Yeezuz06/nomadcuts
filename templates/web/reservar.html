@@ -37,7 +37,7 @@
     </table>
     {% if cb %}
     <div class="w-cobro" data-modo-pago="{{ cb.modo }}">
-      <div class="w-cobro-fila"><span>Al reservar</span><strong class="w-cobro-hoy" data-anticipo="{{ cb.al_reservar }}">{{ '$0' if not cb.al_reservar else est.f(cb.al_reservar) }}</strong></div>
+      <div class="w-cobro-fila"{{ ' hidden' if not cb.al_reservar }}><span>Al reservar</span><strong class="w-cobro-hoy" data-anticipo="{{ cb.al_reservar }}">{{ '$0' if not cb.al_reservar else est.f(cb.al_reservar) }}</strong></div>
       <div class="w-cobro-fila"><span>Al terminar</span><strong data-al-terminar="{{ cb.al_terminar }}">{{ est.f(cb.al_terminar) }}</strong></div>
       <p class="w-nota" data-siguiente>{% if cb.modo == 'cubierto' %}Servicio cubierto: no tienes que pagar. NomadCuts confirmará el horario y quién te atiende.{% elif cb.modo == 'sin_anticipo' %}NomadCuts confirmará el horario y quién te atiende.{% else %}Después de enviar verás cómo pagar el anticipo. NomadCuts confirma el horario cuando lo verifique.{% endif %}</p>
     </div>
@@ -89,7 +89,7 @@
       <textarea id="r-notas" name="notas" rows="2">{{ form.get('notas', '') }}</textarea>
       </details>
     </fieldset>
-    <button class="w-btn w-btn-oro w-btn-full" type="submit" {{ 'disabled' if not cb or errores.sector }}>{{ 'Solicitar cita sin anticipo' if cb and not cb.al_reservar else 'Solicitar cita' }}</button>
+    <button class="w-btn w-btn-oro w-btn-full" type="submit" {{ 'disabled' if not cb or errores.sector }}>Solicitar cita</button>
     <p class="w-nota">No necesitas cuenta. Recibirás un enlace privado para ver y gestionar esta cita.</p>
   </form>
   </div>

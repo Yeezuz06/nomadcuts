@@ -431,3 +431,37 @@ body.w-portada { --gold: #C9A96A; --gold-dim: #8C7548; --bg-2: #141311; --bg-3: 
   opacity: 0; transform: translateY(8px); transition: opacity .35s var(--ease), transform .35s var(--ease); pointer-events: none; }
 .ncb-tease.show { opacity: 1; transform: none; pointer-events: auto; cursor: pointer; }
 
+
+/* ── La ruta (escena 3D con el scroll). Por defecto: foto y textos; .is-on la pone el script si puede dibujarla ── */
+.rt { position: relative; background: #0C0B0A; --rt-tinta: #fff; }
+.rt-fijo { position: relative; min-height: 70vh; overflow: hidden; display: grid; align-content: end; }
+.rt-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
+.rt-textos { position: relative; padding: 40px clamp(18px, 5vw, 72px); }
+.rt-texto { margin: 0; font: 600 clamp(24px, 3.4vw, 44px)/1.15 var(--sans); letter-spacing: -.03em; }
+.rt-lienzo, .rt-toca, .rt-saltar { display: none; }
+.rt-zonas { position: relative; display: flex; flex-wrap: wrap; gap: 6px 22px; list-style: none; margin: 0; padding: 0 clamp(18px, 5vw, 72px) 40px; }
+.rt.is-on { height: 620vh; background: #EDEDEC; }
+.rt.is-on .rt-fijo { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 0; display: block; touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.rt.is-on .rt-fijo:active { cursor: grabbing; }
+.rt.is-on .rt-foto { display: none; }
+.rt.is-on .rt-lienzo { display: block; position: absolute; inset: 0; opacity: 0; transition: opacity .6s; }
+.rt.is-lista .rt-lienzo { opacity: 1; }
+.rt-lienzo canvas { display: block; width: 100%; height: 100%; }
+.rt.is-on .rt-textos { position: absolute; inset: 0; padding: 0; pointer-events: none; }
+.rt.is-on .rt-texto { position: absolute; left: clamp(18px, 5vw, 72px); top: clamp(92px, 15vh, 150px); max-width: 9.5ch; color: var(--rt-tinta); text-shadow: 0 0 26px var(--rt-halo);
+  font-size: clamp(42px, 7.2vw, 104px); line-height: .95; letter-spacing: -.055em; opacity: 0; transform: translateY(18px); transition: opacity .35s, transform .5s cubic-bezier(.22,.61,.36,1), color .4s; }
+.rt.is-on .rt-texto.is-ver { opacity: 1; transform: none; }
+.rt.is-on .rt-zonas { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; }
+.rt.is-on .rt-saltar:focus-visible { opacity: 1; }
+.rt.is-on .rt-saltar { opacity: 0; pointer-events: none; display: inline-flex; align-items: center; min-height: 44px; position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); translate: -50% 0; padding: 0 20px; border-radius: 999px; background: #C9A84C; color: #141312; font-weight: 600; font-size: 15px; text-decoration: none; white-space: nowrap; }
+.rt.is-on .rt-toca { display: block; position: absolute; left: 50%; bottom: max(26px, env(safe-area-inset-bottom)); translate: -50% 0; min-height: 52px; padding: 0 26px; border: 0; border-radius: 999px;
+  background: #fff; color: #141312; font: 600 16px var(--sans); cursor: pointer; opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
+.rt.is-on .rt-toca.is-ver { opacity: 1; visibility: visible; }
+.rt-toca:active { transform: scale(.96); }
+/* ── Fotos en tira ── */
+.p-tira { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; cursor: grab; padding: 0 var(--gutter); touch-action: pan-x pan-y; }
+.p-tira::-webkit-scrollbar { display: none; }
+.p-tira.is-mano { cursor: grabbing; }
+.p-tira img { height: min(68vh, 620px); width: auto; max-width: 84vw; object-fit: cover; flex: none; }
+.ed-story-section + .p-tira { margin-bottom: 40px; }
+.ed-story .ed-title { margin-bottom: 34px; }

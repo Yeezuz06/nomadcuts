@@ -183,7 +183,7 @@ function splitWords(el) {
       trigger: story, start: 'top bottom', end: 'bottom top',
       onUpdate: function(self) { NC3D.scissors = self.progress; }
     });
-    gsap.from(story.querySelectorAll('.ed-fact'), {
+    if (story.querySelector('.ed-facts')) gsap.from(story.querySelectorAll('.ed-fact'), {
       y: 30, opacity: 0, duration: 1, ease: 'expo.out', stagger: 0.12,
       scrollTrigger: { trigger: story.querySelector('.ed-facts'), start: 'top 85%', once: true }
     });

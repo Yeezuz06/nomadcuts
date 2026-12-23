@@ -137,7 +137,7 @@ WHATSAPP_AYUDA = os.environ.get('WHATSAPP_AYUDA', '50769061127')     # W1: vía 
 PORTAFOLIO_DIR = os.environ.get('PORTAFOLIO_DIR', '')                 # W1: carpeta local del portafolio
 # Auditoría · H6: política de sellos (decisión comercial de Jesús): 'visita_completada' | 'visita_pagada'
 SELLOS_POLITICA = os.environ.get('SELLOS_POLITICA', 'visita_completada')
-YAPPY_DEPOSITO = float(os.environ.get('YAPPY_DEPOSITO', '5.00'))
+YAPPY_DEPOSITO = float(os.environ.get('YAPPY_DEPOSITO', '0'))          # sin anticipo (decidido por Jesús el 23/12/2026)
 
 # ── Yappy Botón de Pago (integración comercial) ───────────────
 # Requiere aviso de operación aprobado por Yappy / Banco General

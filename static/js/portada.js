@@ -22,3 +22,11 @@ if (destino) {
 document.querySelectorAll('[data-servicio]').forEach((a) => a.addEventListener('click', () => {
   document.querySelectorAll('#disponibilidad input[name=servicio]').forEach((r) => { r.checked = r.value === a.dataset.servicio; });
 }));
+// La tira de fotos también se arrastra con el mouse (con el dedo ya se desliza sola).
+const tira = document.querySelector('.p-tira');
+if (tira) {
+  let x = null;
+  tira.addEventListener('pointerdown', (e) => { if (e.pointerType === 'mouse') { x = e.clientX; tira.classList.add('is-mano'); } });
+  addEventListener('pointermove', (e) => { if (x !== null) { tira.scrollLeft -= e.clientX - x; x = e.clientX; } });
+  addEventListener('pointerup', () => { x = null; tira.classList.remove('is-mano'); });
+}

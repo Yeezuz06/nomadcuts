@@ -7,8 +7,8 @@
     saludo: '¡Hola! 👋 Bienvenido a NomadCuts, la barbería que llega a tu puerta en Ciudad de Panamá.\nSoy Nomi, el asistente virtual. ¿En qué te ayudo?',
     precios: 'Nuestra carta:\n• Corte: $20\n• Corte fade: $25\n• Barba: $12\n• Corte y barba: $30\nPrecio fijo, sin cargos sorpresa. ¿Quieres reservar?',
     zonas: 'Trabajamos por sectores de Ciudad de Panamá y los abrimos poco a poco. Dinos el tuyo antes de reservar y te confirmamos si llegamos.\nMira la <a href="/#zona">zona de servicio</a>.',
-    agendar: 'Reservar toma menos de 2 minutos:\n1. Eliges servicio\n2. Escoges fecha, hora y dirección\n3. Confirmas con $5 por Yappy\n👉 <a href="/agendar">Reservar ahora</a>',
-    pago: 'Confirmas tu cita con un depósito de $5 por Yappy y el resto lo pagas en efectivo o Yappy el día del servicio.',
+    agendar: 'Reservar toma menos de 2 minutos:\n1. Eliges servicio\n2. Escoges fecha, hora y dirección\n3. Te confirmamos la cita\n👉 <a href="/agendar">Reservar ahora</a>',
+    pago: 'No pagas nada al reservar. Pagas el total al terminar, en efectivo o por Yappy.',
     horario: 'Atendemos de lunes a domingo, de 9:00 a. m. a 6:00 p. m.\nPara otro horario o eventos escríbenos por WhatsApp.',
     promos: 'Beneficios activos:\n• Primera cita: cupón BIENVENIDO = $3 de descuento\n• Tarjeta Nómada: $5 de descuento en tu 6º corte\n• Refiere a un amigo: $3 para ti y $3 para él\n👉 <a href="/promociones">Ver todos los beneficios</a>',
     duracion: 'Un corte toma de 30 a 45 minutos. Corte con barba, alrededor de 1 hora.',
@@ -103,7 +103,7 @@
     // En celular no abre la ventana encima del contenido: muestra una burbuja pequeña.
     var small = window.matchMedia('(max-width: 680px)').matches;
     try {
-      if (!sessionStorage.getItem('ncb_saludo')) {
+      if (!sessionStorage.getItem('ncb_saludo') && !document.querySelector('[data-ruta]')) {   // en la portada no tapa la animación
         setTimeout(function () {
           if (panel.classList.contains('open') || document.body.classList.contains('menu-open')) return;
           sessionStorage.setItem('ncb_saludo', '1');
