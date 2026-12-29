@@ -59,6 +59,7 @@ figcaption{font-size:14px;color:var(--dim)}
 .w-ayuda{text-align:left}
 .w-pie{border-top:1px solid var(--borde);margin-top:30px;padding:28px 18px;color:var(--dim);font-size:15px}
 .w-pie-grid{max-width:1100px;margin:0 auto;display:grid;gap:18px}
+.w-pie-credito{max-width:1100px;margin:18px auto 0;font-size:13px}
 .w-pie a{color:var(--dim)}.w-discreto{opacity:.75}
 .w-migas{font-size:15px;margin:0 0 10px}
 .w-filtros{display:grid;gap:10px}
